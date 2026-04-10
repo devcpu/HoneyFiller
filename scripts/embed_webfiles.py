@@ -16,7 +16,6 @@ Referenz in platformio.ini:
 
 import os
 import gzip
-import hashlib
 
 Import("env")  # noqa: F821 — SCons
 
@@ -76,29 +75,6 @@ def collect_files(data_dir):
     return files
 
 
-def compute_hash(files):
-    """Hash over all source file contents (not mtime — git checkout preserves mtime)."""
-    h = hashlib.md5()
-    for _rel, filepath in files:
-        h.update(filepath.encode())
-        try:
-            with open(filepath, "rb") as f:
-                h.update(f.read())
-        except OSError:
-            pass
-    return h.hexdigest()
-
-
-def read_existing_hash(output_file):
-    """Hash aus dem generierten Header lesen (falls vorhanden)."""
-    try:
-        with open(output_file, "r") as f:
-            first_line = f.readline()
-            if first_line.startswith("// hash:"):
-                return first_line.strip().split(":")[-1].strip()
-    except (OSError, IOError):
-        pass
-    return None
 
 
 def bytes_to_c_array(data):
@@ -112,20 +88,12 @@ def bytes_to_c_array(data):
 
 
 def generate_header(files, output_file):
-    """Den C++-Header mit allen eingebetteten Dateien generieren."""
+    """Generate C++ header with all embedded files. Always regenerates."""
     os.makedirs(os.path.dirname(output_file), exist_ok=True)
-
-    current_hash = compute_hash(files)
-
-    # Nur regenerieren wenn sich etwas geaendert hat
-    if read_existing_hash(output_file) == current_hash and os.path.exists(output_file):
-        print(f"  embed_webfiles: {len(files)} files unchanged, skipping")
-        return
 
     entries = []
 
     with open(output_file, "w") as out:
-        out.write(f"// hash:{current_hash}\n")
         out.write("/**\n")
         out.write(" * @file embedded_files.h\n")
         out.write(" * @brief Auto-generiert von embed_webfiles.py — NICHT EDITIEREN.\n")
@@ -201,7 +169,6 @@ else:
     os.makedirs(os.path.dirname(OUTPUT_FILE), exist_ok=True)
     if not os.path.exists(OUTPUT_FILE):
         with open(OUTPUT_FILE, "w") as out:
-            out.write("// hash:empty\n")
             out.write("#pragma once\n\n")
             out.write("#include <cstdint>\n")
             out.write("#include <cstddef>\n\n")
