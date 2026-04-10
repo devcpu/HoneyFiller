@@ -20,6 +20,7 @@ SafetyManager::SafetyManager(ValveServo& servo, Scale& scale,
     , panicActive_(false)
     , panicReason_(PanicReason::NONE)
     , spinlock_(portMUX_INITIALIZER_UNLOCKED)
+    , armed_(false)
     , fillingActive_(false)
     , targetWeight_(0.0f)
     , lastWeight_(0.0f)
@@ -39,9 +40,11 @@ bool SafetyManager::begin() {
         return false;
     }
 
-    // Register panic touch interrupt
+    // Touch interrupt registered but NOT armed yet — arm after grace period
+    // to prevent false triggers from floating pins at boot
     touchAttachInterrupt(PIN_TOUCH_PANIC, panicISR, DEFAULT_TOUCH_THRESHOLD);
-    log_i("Panic touch interrupt on pin %d (threshold %d)", PIN_TOUCH_PANIC, DEFAULT_TOUCH_THRESHOLD);
+    log_i("Panic touch interrupt on pin %d (threshold %d) — arming in 5s",
+          PIN_TOUCH_PANIC, DEFAULT_TOUCH_THRESHOLD);
 
     // Create software watchdog timer
     watchdogTimer_ = xTimerCreate(
@@ -65,9 +68,14 @@ bool SafetyManager::begin() {
 }
 
 void SafetyManager::taskLoop() {
+    // Arm touch interrupt after 5 second grace period
+    if (!armed_ && millis() > 5000) {
+        armed_ = true;
+        log_i("Safety: Touch interrupt armed");
+    }
+
     // Early return if already in panic
     if (panicActive_) {
-        // Ensure valve is closed
         servo_.emergencyClose();
         leds_.setRed(true);
         vTaskDelay(pdMS_TO_TICKS(50));
@@ -176,8 +184,9 @@ void SafetyManager::feedWatchdog() {
 }
 
 void IRAM_ATTR SafetyManager::panicISR() {
-    if (instance_) {
-        // ISR-safe: spinlock + emergencyClose (portMUX internally)
+    if (!instance_ || !instance_->armed_) return;
+
+    {
         portENTER_CRITICAL_ISR(&instance_->spinlock_);
         instance_->panicActive_ = true;
         instance_->panicReason_ = PanicReason::TOUCH_PANIC;
@@ -204,7 +213,7 @@ void IRAM_ATTR SafetyManager::panicISR() {
 void SafetyManager::watchdogCallback(TimerHandle_t xTimer) {
     SafetyManager* self = static_cast<SafetyManager*>(pvTimerGetTimerID(xTimer));
 
-    if (!self->watchdogFed_ && self->fillingActive_) {
+    if (!self->watchdogFed_ && self->fillingActive_ && self->armed_) {
         // FillingTask has not fed the watchdog
         log_e("Watchdog timeout — FillingTask not responding");
         self->triggerPanic(PanicReason::WATCHDOG);

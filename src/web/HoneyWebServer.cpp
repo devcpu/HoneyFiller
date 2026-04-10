@@ -65,7 +65,7 @@ void HoneyWebServer::setupApiRoutes() {
         [this](AsyncWebServerRequest* req) { handleGetConfig(req); });
 
     server_.on("/api/config", HTTP_POST,
-        [this](AsyncWebServerRequest* req) { req->send(400); },
+        [](AsyncWebServerRequest*) { /* response sent by body handler */ },
         nullptr,
         [this](AsyncWebServerRequest* req, uint8_t* data, size_t len,
                size_t, size_t) { handlePostConfig(req, data, len); });
@@ -75,7 +75,7 @@ void HoneyWebServer::setupApiRoutes() {
         [this](AsyncWebServerRequest* req) { handleCalibrateTare(req); });
 
     server_.on("/api/calibrate/weight", HTTP_POST,
-        [this](AsyncWebServerRequest* req) { req->send(400); },
+        [](AsyncWebServerRequest*) { /* response sent by body handler */ },
         nullptr,
         [this](AsyncWebServerRequest* req, uint8_t* data, size_t len,
                size_t, size_t) { handleCalibrateWeight(req, data, len); });
@@ -85,14 +85,14 @@ void HoneyWebServer::setupApiRoutes() {
 
     // Servo test
     server_.on("/api/servo/test", HTTP_POST,
-        [this](AsyncWebServerRequest* req) { req->send(400); },
+        [](AsyncWebServerRequest*) { /* response sent by body handler */ },
         nullptr,
         [this](AsyncWebServerRequest* req, uint8_t* data, size_t len,
                size_t, size_t) { handleServoTest(req, data, len); });
 
     // Control
     server_.on("/api/control/mode", HTTP_POST,
-        [this](AsyncWebServerRequest* req) { req->send(400); },
+        [](AsyncWebServerRequest*) { /* response sent by body handler */ },
         nullptr,
         [this](AsyncWebServerRequest* req, uint8_t* data, size_t len,
                size_t, size_t) { handleSetMode(req, data, len); });
@@ -111,7 +111,7 @@ void HoneyWebServer::setupApiRoutes() {
 
     // Expert
     server_.on("/api/expert/adjust", HTTP_POST,
-        [this](AsyncWebServerRequest* req) { req->send(400); },
+        [](AsyncWebServerRequest*) { /* response sent by body handler */ },
         nullptr,
         [this](AsyncWebServerRequest* req, uint8_t* data, size_t len,
                size_t, size_t) { handleExpertAdjust(req, data, len); });

@@ -144,6 +144,7 @@ private:
     volatile bool panicActive_;     ///< Panic flag (volatile for ISR)
     volatile PanicReason panicReason_;  ///< Panic reason
     portMUX_TYPE spinlock_;         ///< Spinlock for ISR-safe access
+    volatile bool armed_;           ///< Touch interrupt armed (false during startup grace)
 
     bool fillingActive_;            ///< Is a filling currently active?
     float targetWeight_;            ///< Current target weight
