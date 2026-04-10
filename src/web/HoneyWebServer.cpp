@@ -62,8 +62,7 @@ void HoneyWebServer::setupStaticRoutes() {
             AsyncWebServerResponse* response = request->beginResponse(
                 200, f.contentType, f.data, f.length);
             response->addHeader("Content-Encoding", "gzip");
-            response->addHeader("Cache-Control", "no-cache, must-revalidate");
-            response->addHeader("ETag", GIT_HASH);
+            response->addHeader("Cache-Control", "no-store");
             request->send(response);
         });
     }
