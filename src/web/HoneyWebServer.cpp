@@ -219,46 +219,48 @@ void HoneyWebServer::handlePostConfig(AsyncWebServerRequest* request,
         return;
     }
 
-    // Only update fields that are present
-    if (doc["apMode"])         config_.setAPMode(doc["apMode"]);
-    if (doc["ssid"])           config_.setSSID(doc["ssid"]);
-    if (doc["password"])       config_.setPassword(doc["password"]);
-    if (doc["dhcp"])           config_.setDHCP(doc["dhcp"]);
-    if (doc["ip"])             config_.setIP(doc["ip"]);
-    if (doc["gateway"])        config_.setGateway(doc["gateway"]);
-    if (doc["subnet"])         config_.setSubnet(doc["subnet"]);
-    if (doc["dns"])            config_.setDNS(doc["dns"]);
+    // Update all fields present in the JSON.
+    // Note: Use !isNull() for booleans and numbers — doc["key"] is falsy
+    // for false/0 values, which would silently skip the update.
+    if (!doc["apMode"].isNull())         config_.setAPMode(doc["apMode"]);
+    if (!doc["ssid"].isNull())           config_.setSSID(doc["ssid"]);
+    if (!doc["password"].isNull())       config_.setPassword(doc["password"]);
+    if (!doc["dhcp"].isNull())           config_.setDHCP(doc["dhcp"]);
+    if (!doc["ip"].isNull())             config_.setIP(doc["ip"]);
+    if (!doc["gateway"].isNull())        config_.setGateway(doc["gateway"]);
+    if (!doc["subnet"].isNull())         config_.setSubnet(doc["subnet"]);
+    if (!doc["dns"].isNull())            config_.setDNS(doc["dns"]);
 
-    if (doc["mqttEnabled"])    config_.setMqttEnabled(doc["mqttEnabled"]);
-    if (doc["mqttTLS"])        config_.setMqttTLS(doc["mqttTLS"]);
-    if (doc["mqttServer"])     config_.setMqttServer(doc["mqttServer"]);
-    if (doc["mqttPort"])       config_.setMqttPort(doc["mqttPort"]);
-    if (doc["mqttUser"])       config_.setMqttUser(doc["mqttUser"]);
-    if (doc["mqttPassword"])   config_.setMqttPassword(doc["mqttPassword"]);
-    if (doc["mqttTopic"])      config_.setMqttTopic(doc["mqttTopic"]);
+    if (!doc["mqttEnabled"].isNull())    config_.setMqttEnabled(doc["mqttEnabled"]);
+    if (!doc["mqttTLS"].isNull())        config_.setMqttTLS(doc["mqttTLS"]);
+    if (!doc["mqttServer"].isNull())     config_.setMqttServer(doc["mqttServer"]);
+    if (!doc["mqttPort"].isNull())       config_.setMqttPort(doc["mqttPort"]);
+    if (!doc["mqttUser"].isNull())       config_.setMqttUser(doc["mqttUser"]);
+    if (!doc["mqttPassword"].isNull())   config_.setMqttPassword(doc["mqttPassword"]);
+    if (!doc["mqttTopic"].isNull())      config_.setMqttTopic(doc["mqttTopic"]);
 
-    if (doc["apiEnabled"])     config_.setApiEnabled(doc["apiEnabled"]);
-    if (doc["apiTLS"])         config_.setApiTLS(doc["apiTLS"]);
-    if (doc["apiEndpoint"])    config_.setApiEndpoint(doc["apiEndpoint"]);
-    if (doc["apiUser"])        config_.setApiUser(doc["apiUser"]);
-    if (doc["apiToken"])       config_.setApiToken(doc["apiToken"]);
+    if (!doc["apiEnabled"].isNull())     config_.setApiEnabled(doc["apiEnabled"]);
+    if (!doc["apiTLS"].isNull())         config_.setApiTLS(doc["apiTLS"]);
+    if (!doc["apiEndpoint"].isNull())    config_.setApiEndpoint(doc["apiEndpoint"]);
+    if (!doc["apiUser"].isNull())        config_.setApiUser(doc["apiUser"]);
+    if (!doc["apiToken"].isNull())       config_.setApiToken(doc["apiToken"]);
 
-    if (doc["servoMin"])       config_.setServoMin(doc["servoMin"]);
-    if (doc["servoMax"])       config_.setServoMax(doc["servoMax"]);
-    if (doc["fillAngleMax"])   config_.setFillAngleMax(doc["fillAngleMax"]);
-    if (doc["fillAngleMin"])   config_.setFillAngleMin(doc["fillAngleMin"]);
-    if (doc["fineAngle"])      config_.setFineAngle(doc["fineAngle"]);
+    if (!doc["servoMin"].isNull())       config_.setServoMin(doc["servoMin"]);
+    if (!doc["servoMax"].isNull())       config_.setServoMax(doc["servoMax"]);
+    if (!doc["fillAngleMax"].isNull())   config_.setFillAngleMax(doc["fillAngleMax"]);
+    if (!doc["fillAngleMin"].isNull())   config_.setFillAngleMin(doc["fillAngleMin"]);
+    if (!doc["fineAngle"].isNull())      config_.setFineAngle(doc["fineAngle"]);
 
-    if (doc["targetWeight"])     config_.setTargetWeight(doc["targetWeight"]);
-    if (doc["emptyGlassWeight"]) config_.setEmptyGlassWeight(doc["emptyGlassWeight"]);
-    if (doc["glassTolerance"])   config_.setGlassTolerance(doc["glassTolerance"]);
-    if (doc["fineThresholdPct"]) config_.setFineThresholdPct(doc["fineThresholdPct"]);
+    if (!doc["targetWeight"].isNull())     config_.setTargetWeight(doc["targetWeight"]);
+    if (!doc["emptyGlassWeight"].isNull()) config_.setEmptyGlassWeight(doc["emptyGlassWeight"]);
+    if (!doc["glassTolerance"].isNull())   config_.setGlassTolerance(doc["glassTolerance"]);
+    if (!doc["fineThresholdPct"].isNull()) config_.setFineThresholdPct(doc["fineThresholdPct"]);
 
-    if (doc["batchNumber"])    config_.setBatchNumber(doc["batchNumber"]);
-    if (doc["fillDate"])       config_.setFillDate(doc["fillDate"]);
-    if (doc["honeyType"])      config_.setHoneyType(doc["honeyType"]);
-    if (doc["harvestDate"])    config_.setHarvestDate(doc["harvestDate"]);
-    if (doc["bucketNumber"])   config_.setBucketNumber(doc["bucketNumber"]);
+    if (!doc["batchNumber"].isNull())    config_.setBatchNumber(doc["batchNumber"]);
+    if (!doc["fillDate"].isNull())       config_.setFillDate(doc["fillDate"]);
+    if (!doc["honeyType"].isNull())      config_.setHoneyType(doc["honeyType"]);
+    if (!doc["harvestDate"].isNull())    config_.setHarvestDate(doc["harvestDate"]);
+    if (!doc["bucketNumber"].isNull())   config_.setBucketNumber(doc["bucketNumber"]);
 
     // Reload servo config
     servo_.reloadConfig();
