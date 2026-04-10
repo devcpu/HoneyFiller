@@ -20,27 +20,31 @@ bool WifiManager::begin(ConfigManager& config) {
     return true;
 }
 
-void WifiManager::startAP(ConfigManager& config) {
+void WifiManager::startAP(ConfigManager& config, bool useFallbackDefaults) {
     apMode_ = true;
 
-    const char* ssid = config.getSSID();
-    const char* password = config.getPassword();
+    const char* ssid;
+    const char* password;
 
-    // Fall back to defaults if empty
-    if (strlen(ssid) == 0) {
+    if (useFallbackDefaults) {
+        // Fallback after failed client connection — always use safe defaults
         ssid = DEFAULT_AP_SSID;
-    }
-    if (strlen(password) == 0) {
         password = DEFAULT_AP_PASSWORD;
+    } else {
+        // Normal AP mode — use configured SSID/password
+        ssid = config.getSSID();
+        password = config.getPassword();
+        if (strlen(ssid) == 0) ssid = DEFAULT_AP_SSID;
+        if (strlen(password) == 0) password = DEFAULT_AP_PASSWORD;
     }
 
     WiFi.mode(WIFI_AP);
     WiFi.softAP(ssid, password);
-
-    // AP IP defaults to 192.168.4.1
     connected_ = true;
 
-    log_i("WiFi AP started: SSID=%s, IP=%s", ssid, WiFi.softAPIP().toString().c_str());
+    log_i("WiFi AP started: SSID=%s, IP=%s%s", ssid,
+          WiFi.softAPIP().toString().c_str(),
+          useFallbackDefaults ? " (fallback)" : "");
 }
 
 void WifiManager::startClient(ConfigManager& config) {
@@ -51,7 +55,7 @@ void WifiManager::startClient(ConfigManager& config) {
 
     if (strlen(ssid) == 0) {
         log_w("No SSID configured, starting AP instead");
-        startAP(config);
+        startAP(config, true);
         return;
     }
 
@@ -83,7 +87,7 @@ void WifiManager::startClient(ConfigManager& config) {
         log_i("WiFi connected: IP=%s", WiFi.localIP().toString().c_str());
     } else {
         log_w("WiFi connection failed, starting AP as fallback");
-        startAP(config);
+        startAP(config, true);  // Use default SSID/PW, not the client SSID
     }
 }
 

@@ -263,6 +263,7 @@ void HoneyWebServer::handlePostConfig(AsyncWebServerRequest* request,
     // Reload servo config
     servo_.reloadConfig();
 
+    log_i("Configuration saved from %s", request->client()->remoteIP().toString().c_str());
     sendOk(request, "Configuration saved");
 }
 

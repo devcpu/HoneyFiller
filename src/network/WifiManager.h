@@ -87,8 +87,10 @@ private:
     /**
      * @brief Start access point.
      * @param config Configuration.
+     * @param useFallbackDefaults If true, use DEFAULT_AP_SSID/PW instead of config
+     *        (used after failed client connection to avoid confusing AP names).
      */
-    void startAP(ConfigManager& config);
+    void startAP(ConfigManager& config, bool useFallbackDefaults = false);
 
     /**
      * @brief Connect as client to WiFi network.
