@@ -1,10 +1,10 @@
 /**
  * @file ValveServo.h
- * @brief Servo-basierte Ventilsteuerung fuer den Abfuellhahn.
+ * @brief Servo-based valve control for the filling valve.
  *
- * Abstrahiert die Winkelsteuerung des Servomotors mit vordefinierten
- * Positionen (offen, fein, geschlossen). Die emergencyClose()-Methode
- * ist ISR-sicher via portMUX Spinlock.
+ * Abstracts the angle control of the servo motor with predefined
+ * positions (open, fine, closed). The emergencyClose() method
+ * is ISR-safe via portMUX spinlock.
  */
 
 #pragma once
@@ -16,85 +16,85 @@
 
 /**
  * @class ValveServo
- * @brief Steuerung des Abfuell-Servomotors.
+ * @brief Control of the filling servo motor.
  *
- * Bietet Methoden fuer Hauptfuellung, Feinfuellung und Schliessen.
- * emergencyClose() kann sicher aus ISR-Kontext aufgerufen werden.
+ * Provides methods for main filling, fine filling, and closing.
+ * emergencyClose() can be safely called from ISR context.
  */
 class ValveServo {
 public:
     /**
-     * @brief Konstruktor.
-     * @param config Referenz auf ConfigManager fuer Winkel-Konfiguration.
+     * @brief Constructor.
+     * @param config Reference to ConfigManager for angle configuration.
      */
     explicit ValveServo(ConfigManager& config);
 
     /**
-     * @brief Servo initialisieren und auf geschlossene Position fahren.
-     * @return true bei Erfolg.
+     * @brief Initialize servo and move to closed position.
+     * @return true on success.
      */
     bool begin();
 
     /**
-     * @brief Servo auf beliebigen Winkel fahren.
-     * @param angle Winkel in Grad (wird auf min/max geclampt).
+     * @brief Move servo to an arbitrary angle.
+     * @param angle Angle in degrees (clamped to min/max).
      */
     void setAngle(int angle);
 
     /**
-     * @brief Ventil oeffnen auf Hauptfuell-Winkel (fillAngleMax).
+     * @brief Open valve to main filling angle (fillAngleMax).
      */
     void openFull();
 
     /**
-     * @brief Ventil auf Feinfuell-Winkel setzen.
+     * @brief Set valve to fine filling angle.
      */
     void openFine();
 
     /**
-     * @brief Ventil auf einen bestimmten Fuellwinkel oeffnen.
-     * @param angle Gewuenschter Fuellwinkel.
+     * @brief Open valve to a specific filling angle.
+     * @param angle Desired filling angle.
      */
     void openToAngle(int angle);
 
     /**
-     * @brief Ventil schliessen (auf minAngle).
+     * @brief Close valve (to minAngle).
      */
     void close();
 
     /**
-     * @brief Notfall-Schliessen — ISR-sicher.
+     * @brief Emergency close -- ISR-safe.
      *
-     * Verwendet portMUX Spinlock statt Mutex, daher sicher aus
-     * Interrupt-Kontext oder hoch-priorisiertem Task aufrufbar.
+     * Uses portMUX spinlock instead of mutex, therefore safe to call
+     * from interrupt context or high-priority tasks.
      */
     void emergencyClose();
 
     /**
-     * @brief Aktuellen Servo-Winkel abfragen.
-     * @return Aktueller Winkel in Grad.
+     * @brief Query the current servo angle.
+     * @return Current angle in degrees.
      */
     int getCurrentAngle() const;
 
     /**
-     * @brief Pruefen ob Ventil geschlossen ist.
-     * @return true wenn aktueller Winkel == minAngle.
+     * @brief Check whether the valve is closed.
+     * @return true if current angle == minAngle.
      */
     bool isClosed() const;
 
     /**
-     * @brief Konfigurierte Winkel aus ConfigManager neu laden.
+     * @brief Reload configured angles from ConfigManager.
      */
     void reloadConfig();
 
 private:
-    Servo servo_;               ///< ESP32Servo Instanz
-    ConfigManager& config_;     ///< Referenz auf ConfigManager
-    volatile int currentAngle_; ///< Aktueller Winkel (volatile fuer ISR-Zugriff)
-    int minAngle_;              ///< Minimaler Winkel (geschlossen)
-    int maxAngle_;              ///< Maximaler Winkel
-    int fillAngleMax_;          ///< Hauptfuell-Winkel
-    int fillAngleMin_;          ///< Minimaler Fuellwinkel (vorsichtiger Start)
-    int fineAngle_;             ///< Feinfuell-Winkel
-    portMUX_TYPE spinlock_;     ///< Spinlock fuer ISR-sicheren Zugriff
+    Servo servo_;               ///< ESP32Servo instance
+    ConfigManager& config_;     ///< Reference to ConfigManager
+    volatile int currentAngle_; ///< Current angle (volatile for ISR access)
+    int minAngle_;              ///< Minimum angle (closed)
+    int maxAngle_;              ///< Maximum angle
+    int fillAngleMax_;          ///< Main filling angle
+    int fillAngleMin_;          ///< Minimum filling angle (cautious start)
+    int fineAngle_;             ///< Fine filling angle
+    portMUX_TYPE spinlock_;     ///< Spinlock for ISR-safe access
 };

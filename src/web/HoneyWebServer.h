@@ -1,10 +1,10 @@
 /**
  * @file HoneyWebServer.h
- * @brief Async WebServer mit REST-API und WebSocket.
+ * @brief Async WebServer with REST API and WebSocket.
  *
- * Serviert die eingebetteten gzip-komprimierten Web-Assets,
- * stellt REST-Endpoints fuer Konfiguration/Steuerung bereit
- * und pusht Live-Daten via WebSocket an verbundene Clients.
+ * Serves the embedded gzip-compressed web assets,
+ * provides REST endpoints for configuration/control,
+ * and pushes live data via WebSocket to connected clients.
  */
 
 #pragma once
@@ -22,37 +22,37 @@
 
 /**
  * @class HoneyWebServer
- * @brief Zentraler Webserver fuer die Honig-Abfuellmaschine.
+ * @brief Central web server for the honey filling machine.
  */
 class HoneyWebServer {
 public:
     /**
-     * @brief Konstruktor mit Referenzen auf alle Subsysteme.
+     * @brief Constructor with references to all subsystems.
      */
     HoneyWebServer(ConfigManager& config, Scale& scale, ValveServo& servo,
                    FillingStateMachine& filling, SafetyManager& safety,
                    SystemInfo& sysinfo, OtaManager& ota);
 
     /**
-     * @brief WebServer starten, Routen registrieren.
-     * @return true bei Erfolg.
+     * @brief Start web server, register routes.
+     * @return true on success.
      */
     bool begin();
 
     /**
-     * @brief Live-Daten an alle WebSocket-Clients senden.
+     * @brief Send live data to all WebSocket clients.
      *
-     * Wird periodisch aus dem WsBroadcastTask aufgerufen (5 Hz).
+     * Called periodically from WsBroadcastTask (5 Hz).
      */
     void broadcastStatus();
 
 private:
-    // --- Route-Setup ---
+    // --- Route setup ---
     void setupStaticRoutes();
     void setupApiRoutes();
     void setupWebSocket();
 
-    // --- REST-API Handler ---
+    // --- REST API handlers ---
     void handleGetConfig(AsyncWebServerRequest* request);
     void handlePostConfig(AsyncWebServerRequest* request,
                           uint8_t* data, size_t len);
@@ -70,7 +70,7 @@ private:
     void handleExpertAdjust(AsyncWebServerRequest* request,
                             uint8_t* data, size_t len);
 
-    // --- OTA Upload Handler ---
+    // --- OTA upload handler ---
     void handleOtaUpload(AsyncWebServerRequest* request, const String& filename,
                          size_t index, uint8_t* data, size_t len, bool final);
 
@@ -78,15 +78,15 @@ private:
     void onWebSocketEvent(AsyncWebSocket* server, AsyncWebSocketClient* client,
                           AwsEventType type, void* arg, uint8_t* data, size_t len);
 
-    // --- Hilfsmethoden ---
+    // --- Helper methods ---
     void sendJson(AsyncWebServerRequest* request, int code, JsonDocument& doc);
     void sendError(AsyncWebServerRequest* request, int code, const char* msg);
     void sendOk(AsyncWebServerRequest* request, const char* msg = "ok");
 
-    AsyncWebServer server_;             ///< HTTP-Server (Port 80)
+    AsyncWebServer server_;             ///< HTTP server (port 80)
     AsyncWebSocket ws_;                 ///< WebSocket (/ws)
 
-    // Referenzen auf Subsysteme
+    // References to subsystems
     ConfigManager& config_;
     Scale& scale_;
     ValveServo& servo_;
@@ -95,6 +95,6 @@ private:
     SystemInfo& sysinfo_;
     OtaManager& ota_;
 
-    /// JSON-Buffer fuer WebSocket-Broadcasts (pre-allokiert)
+    /// JSON buffer for WebSocket broadcasts (pre-allocated)
     char wsBuf_[256];
 };

@@ -1,6 +1,6 @@
 /**
  * @file FillingStateMachine.cpp
- * @brief Implementierung der Fuell-State-Machine.
+ * @brief Implementation of the filling state machine.
  */
 
 #include "FillingStateMachine.h"
@@ -40,7 +40,7 @@ FillingStateMachine::FillingStateMachine(Scale& scale, ValveServo& servo,
 bool FillingStateMachine::begin() {
     resultQueue_ = xQueueCreate(8, sizeof(FillingResult));
     if (!resultQueue_) {
-        log_e("FillingStateMachine: ResultQueue-Erstellung fehlgeschlagen");
+        log_e("FillingStateMachine: Failed to create result queue");
         return false;
     }
 
@@ -52,15 +52,15 @@ bool FillingStateMachine::begin() {
 }
 
 void FillingStateMachine::taskLoop() {
-    // Watchdog fuettern
+    // Feed watchdog
     safety_.feedWatchdog();
 
-    // Panic-Check hat Vorrang
+    // Panic check takes priority
     if (safety_.isPanic() && state_ != FillingState::PANIC) {
         transitionTo(FillingState::PANIC);
     }
 
-    // State-Verarbeitung
+    // State processing
     switch (state_) {
         case FillingState::IDLE:          processIdle(); break;
         case FillingState::GLASS_DETECTED: processGlassDetected(); break;
@@ -75,12 +75,12 @@ void FillingStateMachine::taskLoop() {
         case FillingState::ERROR:         break;
     }
 
-    // 50 Hz Zykluszeit
+    // 50 Hz cycle time
     vTaskDelay(pdMS_TO_TICKS(20));
 }
 
 // ============================================================================
-// State-Handler
+// State handlers
 // ============================================================================
 
 void FillingStateMachine::processIdle() {
@@ -90,55 +90,55 @@ void FillingStateMachine::processIdle() {
         return;
     }
 
-    // Manuelle Steuerung: auf expliziten Open-Befehl reagieren
+    // Manual control: react to explicit open command
     if (mode_ == OperatingMode::MANUAL && cmdOpen_) {
         cmdOpen_ = false;
-        // Im manuellen Modus kein Glas-Check noetig
+        // In manual mode, no jar check required
         transitionTo(FillingState::TARING);
         return;
     }
 
-    // Automatik: Glas-Erkennung
+    // Automatic: jar detection
     if (mode_ == OperatingMode::AUTOMATIC && isGlassPresent()) {
         transitionTo(FillingState::GLASS_DETECTED);
     }
 }
 
 void FillingStateMachine::processGlassDetected() {
-    // Kurz warten fuer stabile Erkennung (500ms)
+    // Wait briefly for stable detection (500ms)
     if ((millis() - stateEntryMs_) < 500) {
         return;
     }
 
-    // Immer noch Glas da?
+    // Is the jar still present?
     if (!isGlassPresent()) {
         transitionTo(FillingState::IDLE);
         return;
     }
 
-    // Tara einleiten
+    // Initiate tare
     transitionTo(FillingState::TARING);
 }
 
 void FillingStateMachine::processTaring() {
-    // Tara beim Eintritt starten
+    // Start tare on entry
     if ((millis() - stateEntryMs_) < 100) {
         scale_.tare();
         return;
     }
 
-    // Warten bis Waage stabil bei ~0g
+    // Wait until scale is stable at ~0g
     if (scale_.isStable()) {
         float weight = scale_.getWeightGrams();
         if (fabsf(weight) < 2.0f) {
-            // Tara erfolgreich — Fuellung starten
-            smart_.reset();  // Flow-Samples zuruecksetzen
+            // Tare successful — start filling
+            smart_.reset();  // Reset flow samples
             flowReadingCount_ = 0;
 
-            // Cutoff aus SmartFilling berechnen
+            // Calculate cutoff from SmartFilling
             cutoffWeight_ = smart_.getCutoffWeight(config_.getTargetWeight());
 
-            // Safety informieren
+            // Notify safety
             safety_.setFillingActive(true);
             safety_.setTargetWeight(config_.getTargetWeight());
 
@@ -146,7 +146,7 @@ void FillingStateMachine::processTaring() {
         }
     }
 
-    // Timeout: nach 5 Sekunden abbrechen
+    // Timeout: abort after 5 seconds
     if ((millis() - stateEntryMs_) > 5000) {
         log_w("Tare timeout");
         transitionTo(FillingState::IDLE);
@@ -154,13 +154,13 @@ void FillingStateMachine::processTaring() {
 }
 
 void FillingStateMachine::processFillingMain() {
-    // Beim Eintritt: Ventil oeffnen
+    // On entry: open valve
     if (fillStartMs_ == 0) {
         fillStartMs_ = millis();
         lastAngleIncreaseMs_ = fillStartMs_;
 
         if (mode_ == OperatingMode::AUTOMATIC) {
-            // Vorsichtiger Start oder berechneter Winkel
+            // Cautious start or calculated angle
             currentFillAngle_ = smart_.suggestFillAngle();
         } else {
             currentFillAngle_ = config_.getFillAngleMax();
@@ -176,12 +176,12 @@ void FillingStateMachine::processFillingMain() {
     float targetWeight = config_.getTargetWeight();
     float filledPct = weight / targetWeight;
 
-    // Flow-Samples aufzeichnen (max 1 pro 200ms)
+    // Record flow samples (max 1 per 200ms)
     if (flowReadingCount_ == 0 || (elapsed > (uint32_t)(flowReadingCount_ * 200))) {
         smart_.recordFlowSample(weight, elapsed);
         flowReadingCount_++;
 
-        // Automatik: Konsistenz-basierte Anpassung nach 3 Samples
+        // Automatic: consistency-based adjustment after 3 samples
         if (mode_ == OperatingMode::AUTOMATIC && flowReadingCount_ == 3) {
             ConsistencyProfile profile = smart_.analyzeConsistency();
             if (profile.flowRateGPerSec > 0.5f) {
@@ -193,7 +193,7 @@ void FillingStateMachine::processFillingMain() {
         }
     }
 
-    // Automatik: Cautious-Start Winkel-Erhoehung bei langsamem Flow
+    // Automatic: cautious start angle increase on slow flow
     if (mode_ == OperatingMode::AUTOMATIC && elapsed > 5000) {
         if (smart_.getCurrentFlowRate() < 2.0f
             && (millis() - lastAngleIncreaseMs_) > 5000) {
@@ -207,7 +207,7 @@ void FillingStateMachine::processFillingMain() {
         }
     }
 
-    // Safety-Check: zu schnelle Fuellung?
+    // Safety check: filling too fast?
     if (smart_.shouldEmergencyFine(filledPct, elapsed, flowReadingCount_)) {
         log_w("Emergency fine-fill: filledPct=%.0f%%, elapsed=%dms, readings=%d",
               filledPct * 100.0f, elapsed, flowReadingCount_);
@@ -215,14 +215,14 @@ void FillingStateMachine::processFillingMain() {
         return;
     }
 
-    // Normale Umschaltung auf Feinfuellung
+    // Normal switch to fine filling
     float fineThreshold = config_.getFineThresholdPct();
     if (weight >= (targetWeight * fineThreshold)) {
         transitionTo(FillingState::FILLING_FINE);
         return;
     }
 
-    // Manuelle Befehle
+    // Manual commands
     if (cmdFine_) {
         cmdFine_ = false;
         transitionTo(FillingState::FILLING_FINE);
@@ -236,7 +236,7 @@ void FillingStateMachine::processFillingMain() {
 }
 
 void FillingStateMachine::processFillingFine() {
-    // Beim Eintritt: auf Feinfuell-Winkel wechseln
+    // On entry: switch to fine fill angle
     static bool fineEntered = false;
     if (!fineEntered) {
         servo_.openFine();
@@ -246,21 +246,21 @@ void FillingStateMachine::processFillingFine() {
 
     float weight = scale_.getWeightGrams();
 
-    // Cutoff erreicht? Ventil schliessen
+    // Cutoff reached? Close valve
     if (weight >= cutoffWeight_) {
         fineEntered = false;
         transitionTo(FillingState::CLOSING);
         return;
     }
 
-    // Flow-Samples weiter aufzeichnen
+    // Continue recording flow samples
     uint32_t elapsed = millis() - fillStartMs_;
     if (flowReadingCount_ == 0 || (elapsed > (uint32_t)(flowReadingCount_ * 200))) {
         smart_.recordFlowSample(weight, elapsed);
         flowReadingCount_++;
     }
 
-    // Manuelle Befehle
+    // Manual commands
     if (cmdClose_) {
         cmdClose_ = false;
         fineEntered = false;
@@ -270,7 +270,7 @@ void FillingStateMachine::processFillingFine() {
 }
 
 void FillingStateMachine::processClosing() {
-    // Ventil schliessen und Gewicht merken
+    // Close valve and record weight
     servo_.close();
     weightAtClose_ = scale_.getWeightGrams();
 
@@ -281,28 +281,28 @@ void FillingStateMachine::processClosing() {
 }
 
 void FillingStateMachine::processCooldown() {
-    // 3 Sekunden warten fuer Nachlauf
+    // Wait 3 seconds for post-closure drip
     if ((millis() - stateEntryMs_) < DEFAULT_COOLDOWN_MS) {
         return;
     }
 
-    // Endgewicht ermitteln
+    // Determine final weight
     float finalWeight = scale_.getWeightGrams();
     float dripAmount = finalWeight - weightAtClose_;
     uint32_t fillTime = millis() - fillStartMs_;
 
-    // Drip an SmartFilling melden
+    // Report drip to SmartFilling
     if (dripAmount > 0) {
         smart_.recordDrip(dripAmount);
     }
 
-    // Neues Cutoff fuer naechstes Glas
+    // New cutoff for next jar
     cutoffWeight_ = smart_.getCutoffWeight(config_.getTargetWeight());
 
     log_i("Cooldown done: final=%.1f g, drip=%.1f g, time=%d ms, next_cutoff=%.1f g",
           finalWeight, dripAmount, fillTime, cutoffWeight_);
 
-    // Ergebnis zusammenbauen
+    // Assemble result
     lastResult_.targetWeight = config_.getTargetWeight();
     lastResult_.actualWeight = finalWeight;
     lastResult_.dripAmount = dripAmount;
@@ -312,23 +312,23 @@ void FillingStateMachine::processCooldown() {
     strncpy(lastResult_.fillDate, config_.getFillDate(), sizeof(lastResult_.fillDate) - 1);
     strncpy(lastResult_.honeyType, config_.getHoneyType(), sizeof(lastResult_.honeyType) - 1);
 
-    // Safety deaktivieren (Fuellung abgeschlossen)
+    // Deactivate safety (filling complete)
     safety_.setFillingActive(false);
 
-    // Zaehler erhoehen
+    // Increment counter
     jarCount_++;
 
-    // Ergebnis in Queue einstellen (fuer MQTT/API)
+    // Enqueue result (for MQTT/API)
     publishResult();
 
-    // Fuellstart zuruecksetzen
+    // Reset fill start
     fillStartMs_ = 0;
 
     transitionTo(FillingState::COMPLETE);
 }
 
 void FillingStateMachine::processComplete() {
-    // Beim Eintritt: Signal
+    // On entry: signal completion
     static bool signaled = false;
     if (!signaled) {
         buzzer_.beepComplete();
@@ -336,11 +336,11 @@ void FillingStateMachine::processComplete() {
         signaled = true;
     }
 
-    // Warten bis Glas entnommen wird
+    // Wait until jar is removed
     float grossWeight = scale_.getRawWeightGrams() + config_.getEmptyGlassWeight();
     (void)grossWeight;
 
-    // Glas-Entnahme: Gewicht faellt deutlich ab
+    // Jar removal: weight drops significantly
     float weight = scale_.getWeightGrams();
     float expectedWeight = lastResult_.actualWeight;
 
@@ -349,10 +349,10 @@ void FillingStateMachine::processComplete() {
         transitionTo(FillingState::GLASS_REMOVED);
     }
 
-    // Manuelle Buchung
+    // Manual booking
     if (cmdBook_) {
         cmdBook_ = false;
-        // Ergebnis nochmal publishen (fuer manuelles Buchen)
+        // Publish result again (for manual booking)
         publishResult();
         buzzer_.beepOnce();
     }
@@ -361,7 +361,7 @@ void FillingStateMachine::processComplete() {
 void FillingStateMachine::processGlassRemoved() {
     leds_.setGreen(false);
 
-    // Kurz warten bis Waage leer
+    // Wait briefly until scale is empty
     if ((millis() - stateEntryMs_) < 500) {
         return;
     }
@@ -370,19 +370,19 @@ void FillingStateMachine::processGlassRemoved() {
 }
 
 void FillingStateMachine::processPanic() {
-    // Sicherstellen dass Ventil zu ist
+    // Ensure valve is closed
     servo_.close();
     safety_.setFillingActive(false);
     fillStartMs_ = 0;
 
-    // Warten bis Panic geloescht wird
+    // Wait until panic is cleared
     if (!safety_.isPanic()) {
         transitionTo(FillingState::IDLE);
     }
 }
 
 // ============================================================================
-// Hilfsmethoden
+// Helper methods
 // ============================================================================
 
 void FillingStateMachine::transitionTo(FillingState newState) {
@@ -398,7 +398,7 @@ bool FillingStateMachine::isGlassPresent() const {
     float emptyGlass = config_.getEmptyGlassWeight();
     float tolerance = config_.getGlassTolerance();
 
-    // Gewicht muss im Bereich [emptyGlass - tolerance, emptyGlass + tolerance] liegen
+    // Weight must be within [emptyGlass - tolerance, emptyGlass + tolerance]
     return (weight >= (emptyGlass - tolerance)) && (weight <= (emptyGlass + tolerance));
 }
 
@@ -418,7 +418,7 @@ void FillingStateMachine::setMode(OperatingMode mode) {
     log_i("Mode: %d -> %d", static_cast<int>(mode_), static_cast<int>(mode));
     mode_ = mode;
 
-    // Bei Moduswechsel: Servo sicher schliessen wenn nicht im Fuellvorgang
+    // On mode change: safely close servo if not in a filling operation
     if (mode == OperatingMode::STOPPED) {
         servo_.close();
         safety_.setFillingActive(false);

@@ -1,15 +1,15 @@
 /**
  * @file SmartFilling.h
- * @brief Adaptiver Fuell-Algorithmus mit Drip-Learning und Konsistenz-Erkennung.
+ * @brief Adaptive filling algorithm with drip learning and consistency detection.
  *
- * SmartFilling ist das "Gehirn" der automatischen Fuellung:
- * - Lernt den Nachlauf (Drip) per Exponential Moving Average (EMA)
- * - Erkennt die Honig-Konsistenz aus den ersten Messungen
- * - Berechnet optimale Fuellwinkel fuer ~15s Fuellzeit
- * - Liefert Safety-Checks (zu schnelle Fuellung -> sofort Feinfuellung)
+ * SmartFilling is the "brain" of the automatic filling process:
+ * - Learns the post-closure drip via Exponential Moving Average (EMA)
+ * - Detects the honey consistency from the first measurements
+ * - Calculates optimal fill angles for ~15s fill time
+ * - Provides safety checks (too fast filling -> immediate fine fill)
  *
- * Wird nicht als eigener Task ausgefuehrt, sondern von der
- * FillingStateMachine synchron aufgerufen.
+ * Not executed as a separate task, but called synchronously
+ * by the FillingStateMachine.
  */
 
 #pragma once
@@ -20,15 +20,15 @@
 
 /**
  * @class SmartFilling
- * @brief Adaptives Fuell-System mit Lernfaehigkeit.
+ * @brief Adaptive filling system with learning capability.
  *
- * Verwendung:
+ * Usage:
  * @code
  *   SmartFilling smart(config);
- *   // Nach Ventil-Oeffnung:
+ *   // After valve opening:
  *   smart.recordFlowSample(weight, elapsedMs);
  *   if (smart.shouldEmergencyFine(filledPct, elapsedMs, readings)) { ... }
- *   // Nach Ventil-Schliessung + 3s Cooldown:
+ *   // After valve closure + 3s cooldown:
  *   smart.recordDrip(dripAmount);
  *   float cutoff = smart.getCutoffWeight(targetWeight);
  * @endcode
@@ -36,116 +36,116 @@
 class SmartFilling {
 public:
     /**
-     * @brief Konstruktor.
-     * @param config Referenz auf ConfigManager.
+     * @brief Constructor.
+     * @param config Reference to ConfigManager.
      */
     explicit SmartFilling(ConfigManager& config);
 
     /**
-     * @brief Drip-Menge nach einer Fuellung aufzeichnen (EMA-Update).
+     * @brief Record drip amount after a filling (EMA update).
      *
-     * Wird aufgerufen nachdem der 3s-Cooldown abgelaufen ist und
-     * das finale Gewicht feststeht.
-     * @param dripAmountG Nachlauf in Gramm (finalWeight - weightAtClose).
+     * Called after the 3s cooldown has elapsed and
+     * the final weight has been determined.
+     * @param dripAmountG Drip amount in grams (finalWeight - weightAtClose).
      */
     void recordDrip(float dripAmountG);
 
     /**
-     * @brief Vorhergesagter Nachlauf in Gramm.
-     * @return EMA-geglaetteter Drip-Wert.
+     * @brief Predicted drip amount in grams.
+     * @return EMA-smoothed drip value.
      */
     float getPredictedDripG() const;
 
     /**
-     * @brief Cutoff-Gewicht berechnen (wann Ventil schliessen).
-     * @param targetWeight Zielgewicht in Gramm.
-     * @return Gewicht bei dem das Ventil geschlossen werden soll.
+     * @brief Calculate cutoff weight (when to close the valve).
+     * @param targetWeight Target weight in grams.
+     * @return Weight at which the valve should be closed.
      */
     float getCutoffWeight(float targetWeight) const;
 
     /**
-     * @brief Flow-Sample waehrend der Fuellung aufzeichnen.
+     * @brief Record a flow sample during filling.
      *
-     * Wird nach jeder stabilen Gewichtsmessung nach Ventil-Oeffnung aufgerufen.
-     * @param weightG Aktuelles Netto-Gewicht in Gramm.
-     * @param elapsedMs Millisekunden seit Ventil-Oeffnung.
+     * Called after each stable weight measurement following valve opening.
+     * @param weightG Current net weight in grams.
+     * @param elapsedMs Milliseconds since valve opening.
      */
     void recordFlowSample(float weightG, uint32_t elapsedMs);
 
     /**
-     * @brief Konsistenz aus den bisherigen Flow-Samples analysieren.
-     * @return Konsistenz-Profil mit empfohlenen Winkeln und Schwellen.
+     * @brief Analyze consistency from the collected flow samples.
+     * @return Consistency profile with recommended angles and thresholds.
      */
     ConsistencyProfile analyzeConsistency() const;
 
     /**
-     * @brief Alle Lern-Daten zuruecksetzen (nach Neustart/Reset).
+     * @brief Reset all learning data (after restart/reset).
      */
     void reset();
 
     /**
-     * @brief Safety-Check: Sofort auf Feinfuellung wechseln?
+     * @brief Safety check: Switch to fine filling immediately?
      *
-     * Prueft ob der Honig zu schnell fliesst:
-     * - >20% gefuellt nach 3. Messung
-     * - >30% gefuellt nach 1 Sekunde
+     * Checks whether the honey is flowing too fast:
+     * - >20% filled after the 3rd measurement
+     * - >30% filled after 1 second
      *
-     * @param filledPct Aktueller Fuellgrad (0.0 - 1.0).
-     * @param elapsedMs Millisekunden seit Ventil-Oeffnung.
-     * @param readingCount Anzahl bisheriger Gewichtsmessungen.
-     * @return true wenn sofort auf Feinfuellung gewechselt werden soll.
+     * @param filledPct Current fill percentage (0.0 - 1.0).
+     * @param elapsedMs Milliseconds since valve opening.
+     * @param readingCount Number of weight readings so far.
+     * @return true if fine filling should be activated immediately.
      */
     bool shouldEmergencyFine(float filledPct, uint32_t elapsedMs, int readingCount) const;
 
     /**
-     * @brief Optimalen Fuellwinkel fuer die Ziel-Fuellzeit berechnen.
-     * @param targetTimeS Gewuenschte Fuellzeit in Sekunden (default: 15s).
-     * @return Empfohlener Servo-Winkel.
+     * @brief Calculate optimal fill angle for the target fill time.
+     * @param targetTimeS Desired fill time in seconds (default: 15s).
+     * @return Recommended servo angle.
      */
     int suggestFillAngle(float targetTimeS = 15.0f) const;
 
     /**
-     * @brief Aktuelle Flow-Rate in g/s (aus den letzten Samples).
-     * @return Flow-Rate oder 0 wenn nicht genug Daten.
+     * @brief Current flow rate in g/s (from the latest samples).
+     * @return Flow rate, or 0 if insufficient data.
      */
     float getCurrentFlowRate() const;
 
     /**
-     * @brief Anzahl aufgezeichneter Flow-Samples.
-     * @return Sample-Count (0 bis MAX_FLOW_SAMPLES).
+     * @brief Number of recorded flow samples.
+     * @return Sample count (0 to MAX_FLOW_SAMPLES).
      */
     int getFlowSampleCount() const { return flowSampleCount_; }
 
     /**
-     * @brief Wurde bereits mindestens ein Drip aufgezeichnet?
-     * @return true wenn Drip-Daten vorhanden.
+     * @brief Has at least one drip been recorded?
+     * @return true if drip data is available.
      */
     bool hasDripData() const { return dripInitialized_; }
 
 private:
-    ConfigManager& config_;         ///< Referenz auf Konfiguration
+    ConfigManager& config_;         ///< Reference to configuration
 
-    // --- Drip-Learning (EMA) ---
-    float dripEma_;                 ///< Exponential Moving Average des Nachlaufs
-    bool dripInitialized_;          ///< Wurde der EMA schon mit echten Daten initialisiert?
+    // --- Drip learning (EMA) ---
+    float dripEma_;                 ///< Exponential Moving Average of the drip
+    bool dripInitialized_;          ///< Has the EMA been initialized with real data?
 
-    // --- Flow-Samples (Konsistenz-Erkennung) ---
+    // --- Flow samples (consistency detection) ---
     static constexpr int MAX_FLOW_SAMPLES = 16;
 
     struct FlowSample {
-        float weightG;              ///< Netto-Gewicht zum Zeitpunkt
-        uint32_t elapsedMs;         ///< ms seit Ventil-Oeffnung
+        float weightG;              ///< Net weight at this point in time
+        uint32_t elapsedMs;         ///< ms since valve opening
     };
 
-    FlowSample flowSamples_[MAX_FLOW_SAMPLES];  ///< Ring-Buffer
-    int flowSampleCount_;           ///< Anzahl aufgezeichneter Samples
-    int currentFillAngle_;          ///< Aktueller Winkel waehrend der Messung
+    FlowSample flowSamples_[MAX_FLOW_SAMPLES];  ///< Ring buffer
+    int flowSampleCount_;           ///< Number of recorded samples
+    int currentFillAngle_;          ///< Current angle during measurement
 
     /**
-     * @brief Drip-Wert auf sinnvollen Bereich clampen.
-     * @param drip Roher Drip-Wert.
-     * @param targetWeight Aktuelles Zielgewicht.
-     * @return Geclampter Drip-Wert.
+     * @brief Clamp drip value to a reasonable range.
+     * @param drip Raw drip value.
+     * @param targetWeight Current target weight.
+     * @return Clamped drip value.
      */
     float clampDrip(float drip, float targetWeight) const;
 };

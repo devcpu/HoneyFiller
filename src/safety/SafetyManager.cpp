@@ -1,6 +1,6 @@
 /**
  * @file SafetyManager.cpp
- * @brief Implementierung des Sicherheitssystems.
+ * @brief Implementation of the safety system.
  */
 
 #include "SafetyManager.h"
@@ -8,7 +8,7 @@
 #include "config_defaults.h"
 #include <Arduino.h>
 
-/// Statischer Singleton-Pointer fuer ISR-Zugriff
+/// Static singleton pointer for ISR access
 SafetyManager* SafetyManager::instance_ = nullptr;
 
 SafetyManager::SafetyManager(ValveServo& servo, Scale& scale,
@@ -32,18 +32,18 @@ SafetyManager::SafetyManager(ValveServo& servo, Scale& scale,
 bool SafetyManager::begin() {
     instance_ = this;
 
-    // Event-Group erstellen
+    // Create event group
     safetyEvents_ = xEventGroupCreate();
     if (!safetyEvents_) {
-        log_e("SafetyManager: EventGroup-Erstellung fehlgeschlagen");
+        log_e("SafetyManager: Failed to create event group");
         return false;
     }
 
-    // Panic-Touch Interrupt registrieren
+    // Register panic touch interrupt
     touchAttachInterrupt(PIN_TOUCH_PANIC, panicISR, DEFAULT_TOUCH_THRESHOLD);
     log_i("Panic touch interrupt on pin %d (threshold %d)", PIN_TOUCH_PANIC, DEFAULT_TOUCH_THRESHOLD);
 
-    // Software-Watchdog Timer erstellen
+    // Create software watchdog timer
     watchdogTimer_ = xTimerCreate(
         "SafetyWDT",
         pdMS_TO_TICKS(DEFAULT_WATCHDOG_TIMEOUT_S * 1000),
@@ -53,7 +53,7 @@ bool SafetyManager::begin() {
     );
 
     if (!watchdogTimer_) {
-        log_e("SafetyManager: Watchdog-Timer-Erstellung fehlgeschlagen");
+        log_e("SafetyManager: Failed to create watchdog timer");
         return false;
     }
 
@@ -65,46 +65,46 @@ bool SafetyManager::begin() {
 }
 
 void SafetyManager::taskLoop() {
-    // Fruehzeitiger Abbruch wenn bereits in Panic
+    // Early return if already in panic
     if (panicActive_) {
-        // Sicherstellen dass Servo zu ist
+        // Ensure valve is closed
         servo_.emergencyClose();
         leds_.setRed(true);
         vTaskDelay(pdMS_TO_TICKS(50));
         return;
     }
 
-    // Gewichtsueberwachung nur waehrend aktiver Fuellung
+    // Weight monitoring only during active filling
     if (fillingActive_) {
         float currentWeight = scale_.getWeightGrams();
         uint32_t now = millis();
 
-        // 1. Gewichtsabfall-Erkennung (Glas entfernt?)
+        // 1. Weight drop detection (jar removed?)
         if (currentWeight < (lastWeight_ - DEFAULT_WEIGHT_DROP_LIMIT)) {
-            log_w("Safety: Gewichtsabfall erkannt (%.1f -> %.1f)",
+            log_w("Safety: Weight drop detected (%.1f -> %.1f)",
                   lastWeight_, currentWeight);
             triggerPanic(PanicReason::WEIGHT_DROP);
             return;
         }
 
-        // 2. Ueberfuellungs-Erkennung
+        // 2. Overfill detection
         if (targetWeight_ > 0 && currentWeight > (targetWeight_ + DEFAULT_OVERSHOOT_LIMIT)) {
-            log_w("Safety: Ueberfuellung erkannt (%.1f > %.1f + %.1f)",
+            log_w("Safety: Overfill detected (%.1f > %.1f + %.1f)",
                   currentWeight, targetWeight_, DEFAULT_OVERSHOOT_LIMIT);
             triggerPanic(PanicReason::WEIGHT_OVERSHOOT);
             return;
         }
 
-        // 3. Stall-Erkennung (kein Durchfluss)
+        // 3. Stall detection (no flow)
         float weightDiff = fabsf(currentWeight - lastWeight_);
         if (weightDiff > 0.5f) {
-            // Gewicht aendert sich — Timer zuruecksetzen
+            // Weight is changing — reset timer
             lastWeight_ = currentWeight;
             lastWeightChangeMs_ = now;
         } else if ((now - lastWeightChangeMs_) >= DEFAULT_STALL_TIMEOUT_MS) {
-            // Seit 5 Sekunden keine Gewichtsaenderung trotz offenem Ventil
+            // No weight change for 5 seconds despite open valve
             if (!servo_.isClosed()) {
-                log_w("Safety: Kein Durchfluss seit %d ms", DEFAULT_STALL_TIMEOUT_MS);
+                log_w("Safety: No flow for %d ms", DEFAULT_STALL_TIMEOUT_MS);
                 triggerPanic(PanicReason::NO_WEIGHT_CHANGE);
                 return;
             }
@@ -144,14 +144,14 @@ void SafetyManager::triggerPanic(PanicReason reason) {
     }
     portEXIT_CRITICAL(&spinlock_);
 
-    // Sofort Ventil schliessen
+    // Close valve immediately
     servo_.emergencyClose();
 
-    // Alarm-Signale
+    // Alarm signals
     leds_.setRed(true);
     buzzer_.beepError();
 
-    // Event-Group signalisieren (fuer FillingTask)
+    // Signal event group (for FillingTask)
     if (safetyEvents_) {
         xEventGroupSetBits(safetyEvents_, SAFETY_EVT_PANIC);
     }
@@ -177,16 +177,16 @@ void SafetyManager::feedWatchdog() {
 
 void IRAM_ATTR SafetyManager::panicISR() {
     if (instance_) {
-        // ISR-sicher: Spinlock + emergencyClose (portMUX intern)
+        // ISR-safe: spinlock + emergencyClose (portMUX internally)
         portENTER_CRITICAL_ISR(&instance_->spinlock_);
         instance_->panicActive_ = true;
         instance_->panicReason_ = PanicReason::TOUCH_PANIC;
         portEXIT_CRITICAL_ISR(&instance_->spinlock_);
 
-        // Servo sofort schliessen (ISR-sicher via portMUX im Servo)
+        // Close servo immediately (ISR-safe via portMUX in servo)
         instance_->servo_.emergencyClose();
 
-        // Event-Group aus ISR signalisieren
+        // Signal event group from ISR
         if (instance_->safetyEvents_) {
             BaseType_t xHigherPriorityTaskWoken = pdFALSE;
             xEventGroupSetBitsFromISR(
@@ -205,11 +205,11 @@ void SafetyManager::watchdogCallback(TimerHandle_t xTimer) {
     SafetyManager* self = static_cast<SafetyManager*>(pvTimerGetTimerID(xTimer));
 
     if (!self->watchdogFed_ && self->fillingActive_) {
-        // FillingTask hat den Watchdog nicht gefuettert
-        log_e("Watchdog timeout — FillingTask reagiert nicht");
+        // FillingTask has not fed the watchdog
+        log_e("Watchdog timeout — FillingTask not responding");
         self->triggerPanic(PanicReason::WATCHDOG);
     }
 
-    // Flag zuruecksetzen fuer naechsten Zyklus
+    // Reset flag for next cycle
     self->watchdogFed_ = false;
 }

@@ -1,11 +1,11 @@
 /**
  * @file ApiClient.h
- * @brief Non-blocking REST-API Client fuer Jar-Reporting.
+ * @brief Non-blocking REST API client for jar reporting.
  *
- * Sendet einen HTTP POST mit dem Fuell-Ergebnis als JSON an den
- * konfigurierten API-Endpoint. Unterstuetzt TLS, Token-Auth und
- * Basic-Auth. Ausfall blockiert nicht — es wird nur eine
- * Fehlermeldung fuer die WebUI bereitgestellt.
+ * Sends an HTTP POST with the filling result as JSON to the
+ * configured API endpoint. Supports TLS, token auth, and
+ * basic auth. Failure does not block — only an error
+ * message is provided for the WebUI.
  */
 
 #pragma once
@@ -16,59 +16,59 @@
 
 /**
  * @class ApiClient
- * @brief REST-API Publisher fuer Fuell-Ergebnisse.
+ * @brief REST API publisher for filling results.
  */
 class ApiClient {
 public:
     /**
-     * @brief Konstruktor.
-     * @param config Referenz auf ConfigManager.
+     * @brief Constructor.
+     * @param config Reference to ConfigManager.
      */
     explicit ApiClient(ConfigManager& config);
 
     /**
-     * @brief API-Client initialisieren (falls aktiviert).
-     * @return true wenn API deaktiviert oder bereit.
+     * @brief Initialize API client (if enabled).
+     * @return true if API is disabled or ready.
      */
     bool begin();
 
     /**
-     * @brief Fuell-Ergebnis per HTTP POST senden.
-     * @param result Das zu sendende Ergebnis.
-     * @return true bei HTTP 2xx Antwort.
+     * @brief Send filling result via HTTP POST.
+     * @param result The result to send.
+     * @return true on HTTP 2xx response.
      */
     bool postResult(const FillingResult& result);
 
     /**
-     * @brief Letzter Fehlertext.
+     * @brief Last error text.
      */
     const char* getLastError() const { return errorMsg_; }
 
     /**
-     * @brief Fehlertext loeschen.
+     * @brief Clear error text.
      */
     void clearError() { errorMsg_[0] = '\0'; }
 
 private:
     /**
-     * @brief Vollstaendige URL zusammenbauen.
-     * @param buf Zielbuffer.
-     * @param bufLen Buffer-Laenge.
+     * @brief Build the complete URL.
+     * @param buf Destination buffer.
+     * @param bufLen Buffer length.
      */
     void buildUrl(char* buf, size_t bufLen);
 
     /**
-     * @brief FillingResult als JSON serialisieren.
-     * @param result Ergebnis.
-     * @param buf Zielbuffer.
-     * @param bufLen Buffer-Laenge.
-     * @return Laenge des JSON.
+     * @brief Serialize FillingResult as JSON.
+     * @param result Result.
+     * @param buf Destination buffer.
+     * @param bufLen Buffer length.
+     * @return Length of the JSON.
      */
     int formatJson(const FillingResult& result, char* buf, size_t bufLen);
 
-    ConfigManager& config_;     ///< Konfiguration
-    char errorMsg_[64];         ///< Letzter Fehler
-    char jsonBuf_[512];         ///< Pre-allokierter JSON-Buffer
-    char urlBuf_[192];          ///< Pre-allokierter URL-Buffer
-    bool enabled_;              ///< API in Config aktiviert?
+    ConfigManager& config_;     ///< Configuration
+    char errorMsg_[64];         ///< Last error
+    char jsonBuf_[512];         ///< Pre-allocated JSON buffer
+    char urlBuf_[192];          ///< Pre-allocated URL buffer
+    bool enabled_;              ///< API enabled in config?
 };

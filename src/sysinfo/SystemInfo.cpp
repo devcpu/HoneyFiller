@@ -1,6 +1,6 @@
 /**
  * @file SystemInfo.cpp
- * @brief Implementierung der System-Informationen.
+ * @brief Implementation of system information.
  */
 
 #include "SystemInfo.h"
@@ -13,7 +13,7 @@ void SystemInfo::toJson(JsonDocument& doc) const {
     doc["gitHash"] = getGitHash();
     doc["uptime"] = getUptimeSeconds();
 
-    // Chip-Info
+    // Chip info
     esp_chip_info_t chipInfo;
     esp_chip_info(&chipInfo);
 
@@ -22,14 +22,14 @@ void SystemInfo::toJson(JsonDocument& doc) const {
     doc["chipCores"] = chipInfo.cores;
     doc["cpuFreqMHz"] = ESP.getCpuFreqMHz();
 
-    // Chip-ID (MAC)
+    // Chip ID (MAC)
     uint64_t chipId = ESP.getEfuseMac();
     char chipIdStr[18];
     snprintf(chipIdStr, sizeof(chipIdStr), "%04X%08X",
              (uint16_t)(chipId >> 32), (uint32_t)chipId);
     doc["chipId"] = chipIdStr;
 
-    // Reset-Reason
+    // Reset reason
     doc["resetReason"] = (int)esp_reset_reason();
 
     // Flash

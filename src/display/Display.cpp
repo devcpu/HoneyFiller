@@ -1,6 +1,6 @@
 /**
  * @file Display.cpp
- * @brief Implementierung der OLED-Display Steuerung.
+ * @brief Implementation of the OLED display control.
  */
 
 #include "Display.h"
@@ -18,11 +18,11 @@ bool Display::begin() {
     data_.fillingState = FillingState::IDLE;
     strncpy(data_.ip, "0.0.0.0", sizeof(data_.ip));
 
-    // U8g2 starten (bereits im Header mit Pins konstruiert)
+    // Start U8g2 (already constructed with pins in the header)
     u8g2_.begin();
     u8g2_.setFont(u8g2_font_6x10_tf);
 
-    // Startbildschirm
+    // Splash screen
     u8g2_.clearBuffer();
     u8g2_.drawStr(10, 30, STR_APP_NAME);
     u8g2_.drawStr(10, 45, GIT_TAG);
@@ -89,7 +89,7 @@ void Display::setFillingState(FillingState state) {
 }
 
 void Display::draw() {
-    // Daten unter Mutex kopieren
+    // Copy data under mutex
     DisplayData d;
     if (xSemaphoreTake(mutex_, pdMS_TO_TICKS(10)) == pdTRUE) {
         memcpy(&d, &data_, sizeof(d));
@@ -101,7 +101,7 @@ void Display::draw() {
     char buf[32];
     u8g2_.clearBuffer();
 
-    // Zeile 1: IP-Adresse (oben links) + Modus (oben rechts)
+    // Row 1: IP address (top left) + mode (top right)
     u8g2_.setFont(u8g2_font_6x10_tf);
     u8g2_.drawStr(0, 10, d.ip);
 
@@ -115,20 +115,20 @@ void Display::draw() {
     int modeWidth = u8g2_.getStrWidth(modeStr);
     u8g2_.drawStr(128 - modeWidth, 10, modeStr);
 
-    // Trennlinie
+    // Separator line
     u8g2_.drawHLine(0, 13, 128);
 
-    // Zeile 2-3: Gewicht gross
+    // Row 2-3: Weight in large font
     u8g2_.setFont(u8g2_font_logisoso22_tn);
     snprintf(buf, sizeof(buf), "%.1f", d.weight);
     int weightWidth = u8g2_.getStrWidth(buf);
     u8g2_.drawStr((128 - weightWidth - 12) / 2, 42, buf);
 
-    // "g" Einheit
+    // "g" unit
     u8g2_.setFont(u8g2_font_6x10_tf);
     u8g2_.drawStr((128 - weightWidth - 12) / 2 + weightWidth + 2, 42, "g");
 
-    // Zeile 4: Fortschrittsbalken (wenn Fuellung laeuft)
+    // Row 4: Progress bar (when filling is active)
     if (d.fillingState == FillingState::FILLING_MAIN
         || d.fillingState == FillingState::FILLING_FINE) {
         u8g2_.drawFrame(0, 47, 128, 8);
@@ -139,14 +139,14 @@ void Display::draw() {
         }
     }
 
-    // Zeile 5: Status + Zaehler
+    // Row 5: Status + counter
     u8g2_.setFont(u8g2_font_6x10_tf);
 
-    // Fehlermeldung hat Vorrang
+    // Error message takes priority
     if (d.error[0] != '\0') {
         u8g2_.drawStr(0, 63, d.error);
     } else {
-        // Fuellstatus
+        // Filling state
         const char* stateStr;
         switch (d.fillingState) {
             case FillingState::IDLE:           stateStr = STR_FILLING_IDLE; break;
@@ -163,7 +163,7 @@ void Display::draw() {
         }
         u8g2_.drawStr(0, 63, stateStr);
 
-        // Zaehler rechts
+        // Counter on the right
         snprintf(buf, sizeof(buf), "#%u", (unsigned)d.jarCount);
         int cntWidth = u8g2_.getStrWidth(buf);
         u8g2_.drawStr(128 - cntWidth, 63, buf);

@@ -1,10 +1,10 @@
 /**
  * @file LedController.h
- * @brief LED-Steuerung fuer Status-Anzeige.
+ * @brief LED control for status indication.
  *
- * Verwaltet die gruene LED (Fuellung abgeschlossen) und die rote LED
- * (Panic/Fehler). Blink-Patterns werden non-blocking via FreeRTOS
- * Software-Timer realisiert.
+ * Manages the green LED (filling complete) and the red LED
+ * (panic/error). Blink patterns are implemented non-blocking
+ * via FreeRTOS software timers.
  */
 
 #pragma once
@@ -15,50 +15,50 @@
 
 /**
  * @class LedController
- * @brief Steuerung der Status-LEDs.
+ * @brief Control of the status LEDs.
  *
- * GPIO-Schreibvorgaenge sind atomar und benoetigen keinen eigenen Task.
- * Wird direkt aus FillingTask und SafetyTask aufgerufen.
+ * GPIO writes are atomic and do not require a dedicated task.
+ * Called directly from FillingTask and SafetyTask.
  */
 class LedController {
 public:
     /**
-     * @brief GPIOs als Ausgang konfigurieren und LEDs ausschalten.
+     * @brief Configure GPIOs as output and turn off LEDs.
      */
     void begin();
 
     /**
-     * @brief Gruene LED ein-/ausschalten.
-     * @param on true = an, false = aus.
+     * @brief Turn the green LED on or off.
+     * @param on true = on, false = off.
      */
     void setGreen(bool on);
 
     /**
-     * @brief Rote LED ein-/ausschalten.
-     * @param on true = an, false = aus.
+     * @brief Turn the red LED on or off.
+     * @param on true = on, false = off.
      */
     void setRed(bool on);
 
     /**
-     * @brief Rote LED blinken lassen (non-blocking).
-     * @param count Anzahl Blinks.
-     * @param intervalMs Intervall pro Blink-Zyklus in ms.
+     * @brief Blink the red LED (non-blocking).
+     * @param count Number of blinks.
+     * @param intervalMs Interval per blink cycle in ms.
      */
     void blinkRed(int count, int intervalMs = 200);
 
     /**
-     * @brief Alle LEDs ausschalten und laufende Blink-Patterns stoppen.
+     * @brief Turn off all LEDs and stop any running blink patterns.
      */
     void allOff();
 
 private:
     /**
-     * @brief Timer-Callback fuer Blink-Pattern.
-     * @param xTimer FreeRTOS Timer-Handle.
+     * @brief Timer callback for blink pattern.
+     * @param xTimer FreeRTOS timer handle.
      */
     static void blinkCallback(TimerHandle_t xTimer);
 
-    TimerHandle_t blinkTimer_ = nullptr;    ///< FreeRTOS Software-Timer
-    int blinkRemaining_ = 0;                ///< Verbleibende Blink-Zyklen
-    bool blinkState_ = false;               ///< Aktueller LED-Zustand im Pattern
+    TimerHandle_t blinkTimer_ = nullptr;    ///< FreeRTOS software timer
+    int blinkRemaining_ = 0;                ///< Remaining blink cycles
+    bool blinkState_ = false;               ///< Current LED state in pattern
 };

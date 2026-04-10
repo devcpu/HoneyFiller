@@ -1,6 +1,6 @@
 /**
  * @file OtaManager.cpp
- * @brief Implementierung des OTA-Update Managers.
+ * @brief Implementation of the OTA update manager.
  */
 
 #include "OtaManager.h"
@@ -10,32 +10,32 @@
 #include <cstring>
 
 bool OtaManager::begin() {
-    // Rollback-Timer erstellen
+    // Create rollback timer
     rollbackTimer_ = xTimerCreate(
         "OtaRollback",
-        pdMS_TO_TICKS(30000),  // 30 Sekunden
-        pdFALSE,               // Einmalig
+        pdMS_TO_TICKS(30000),  // 30 seconds
+        pdFALSE,               // One-shot
         this,
         rollbackCallback
     );
 
-    // Pruefen ob wir von einem OTA-Update gestartet sind
+    // Check if we booted from an OTA update
     const esp_partition_t* running = esp_ota_get_running_partition();
     esp_ota_img_states_t otaState;
 
     if (esp_ota_get_state_partition(running, &otaState) == ESP_OK) {
         if (otaState == ESP_OTA_IMG_PENDING_VERIFY) {
-            // Neue Firmware — Rollback-Timer starten
-            log_w("OTA: Neue Firmware, 30s Rollback-Timer gestartet");
+            // New firmware — start rollback timer
+            log_w("OTA: New firmware, 30s rollback timer started");
             if (rollbackTimer_) {
                 xTimerStart(rollbackTimer_, 0);
             }
         } else {
-            // Bereits validierte Firmware
+            // Already validated firmware
             bootConfirmed_ = true;
         }
     } else {
-        // Kein OTA-Status — Factory-Partition oder Erstinstallation
+        // No OTA state — factory partition or first installation
         bootConfirmed_ = true;
     }
 
@@ -53,21 +53,21 @@ void OtaManager::confirmBoot() {
         xTimerStop(rollbackTimer_, 0);
     }
 
-    log_i("OTA: Boot bestaetigt, Rollback deaktiviert");
+    log_i("OTA: Boot confirmed, rollback disabled");
 }
 
 bool OtaManager::handleChunk(uint8_t* data, size_t len, size_t index,
                               size_t total, bool isFinal) {
-    // Erster Chunk: Update starten
+    // First chunk: start update
     if (index == 0) {
-        log_i("OTA: Update gestartet, Groesse=%u", total);
+        log_i("OTA: Update started, size=%u", total);
         memset(errorMsg_, 0, sizeof(errorMsg_));
         totalSize_ = total;
         written_ = 0;
         updateInProgress_ = true;
 
         if (!Update.begin(total, U_FLASH)) {
-            snprintf(errorMsg_, sizeof(errorMsg_), "Update.begin fehlgeschlagen: %s",
+            snprintf(errorMsg_, sizeof(errorMsg_), "Update.begin failed: %s",
                      Update.errorString());
             log_e("OTA: %s", errorMsg_);
             updateInProgress_ = false;
@@ -75,9 +75,9 @@ bool OtaManager::handleChunk(uint8_t* data, size_t len, size_t index,
         }
     }
 
-    // Chunk schreiben
+    // Write chunk
     if (Update.write(data, len) != len) {
-        snprintf(errorMsg_, sizeof(errorMsg_), "Write fehlgeschlagen: %s",
+        snprintf(errorMsg_, sizeof(errorMsg_), "Write failed: %s",
                  Update.errorString());
         log_e("OTA: %s", errorMsg_);
         updateInProgress_ = false;
@@ -86,14 +86,14 @@ bool OtaManager::handleChunk(uint8_t* data, size_t len, size_t index,
 
     written_ += len;
 
-    // Letzter Chunk: Update abschliessen
+    // Last chunk: finalize update
     if (isFinal) {
         if (Update.end(true)) {
-            log_i("OTA: Update erfolgreich, %u bytes geschrieben", written_);
+            log_i("OTA: Update successful, %u bytes written", written_);
             updateInProgress_ = false;
             return true;
         } else {
-            snprintf(errorMsg_, sizeof(errorMsg_), "Update.end fehlgeschlagen: %s",
+            snprintf(errorMsg_, sizeof(errorMsg_), "Update.end failed: %s",
                      Update.errorString());
             log_e("OTA: %s", errorMsg_);
             updateInProgress_ = false;
@@ -111,6 +111,6 @@ float OtaManager::getProgress() const {
 
 void OtaManager::rollbackCallback(TimerHandle_t xTimer) {
     (void)xTimer;
-    log_e("OTA: Rollback-Timer abgelaufen — Neustart zur vorherigen Firmware");
+    log_e("OTA: Rollback timer expired — restarting to previous firmware");
     esp_restart();
 }

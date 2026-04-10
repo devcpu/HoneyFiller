@@ -1,6 +1,6 @@
 /**
  * @file ConfigManager.cpp
- * @brief Implementierung der NVS-basierten Konfigurationsverwaltung.
+ * @brief Implementation of the NVS-based configuration management.
  */
 
 #include "ConfigManager.h"
@@ -14,7 +14,7 @@ bool ConfigManager::begin() {
         return false;
     }
 
-    // Pruefen ob bereits initialisiert
+    // Check whether already initialized
     if (!prefs_.isKey("init")) {
         loadDefaults();
         prefs_.putBool("init", true);
@@ -28,7 +28,7 @@ bool ConfigManager::begin() {
 void ConfigManager::loadDefaults() {
     memset(&cfg_, 0, sizeof(cfg_));
 
-    // Netzwerk
+    // Network
     cfg_.apMode = true;
     strncpy(cfg_.ssid, DEFAULT_AP_SSID, sizeof(cfg_.ssid) - 1);
     strncpy(cfg_.password, DEFAULT_AP_PASSWORD, sizeof(cfg_.password) - 1);
@@ -54,20 +54,20 @@ void ConfigManager::loadDefaults() {
     cfg_.fillAngleMin = DEFAULT_FILL_ANGLE_MIN;
     cfg_.fineAngle = DEFAULT_FINE_ANGLE;
 
-    // Abfuellung
+    // Filling
     cfg_.targetWeight = DEFAULT_TARGET_WEIGHT;
     cfg_.emptyGlassWeight = DEFAULT_EMPTY_GLASS_WEIGHT;
     cfg_.glassTolerance = DEFAULT_GLASS_TOLERANCE;
     cfg_.fineThresholdPct = DEFAULT_FINE_THRESHOLD_PCT;
 
-    // Charge
+    // Batch
     cfg_.bucketNumber = 0;
 
-    // Waage
+    // Scale
     cfg_.calibrationFactor = 1.0f;
     cfg_.tareOffset = 0;
 
-    // In NVS persistieren
+    // Persist to NVS
     prefs_.putBool("apMode", cfg_.apMode);
     prefs_.putString("ssid", cfg_.ssid);
     prefs_.putString("password", cfg_.password);
@@ -159,7 +159,7 @@ void ConfigManager::loadFromNVS() {
     cfg_.tareOffset = prefs_.getLong("tareOff", 0);
 }
 
-// --- Netzwerk Setter ---
+// --- Network Setters ---
 
 void ConfigManager::setAPMode(bool ap) {
     cfg_.apMode = ap;
@@ -203,7 +203,7 @@ void ConfigManager::setDNS(uint32_t dns) {
     prefs_.putUInt("dns", dns);
 }
 
-// --- MQTT Setter ---
+// --- MQTT Setters ---
 
 void ConfigManager::setMqttEnabled(bool enabled) {
     cfg_.mqttEnabled = enabled;
@@ -244,7 +244,7 @@ void ConfigManager::setMqttTopic(const char* topic) {
     prefs_.putString("mqttTopic", cfg_.mqttTopic);
 }
 
-// --- API Setter ---
+// --- API Setters ---
 
 void ConfigManager::setApiEnabled(bool enabled) {
     cfg_.apiEnabled = enabled;
@@ -274,7 +274,7 @@ void ConfigManager::setApiToken(const char* token) {
     prefs_.putString("apiToken", cfg_.apiToken);
 }
 
-// --- Servo Setter ---
+// --- Servo Setters ---
 
 void ConfigManager::setServoMin(int angle) {
     cfg_.servoMin = angle;
@@ -301,7 +301,7 @@ void ConfigManager::setFineAngle(int angle) {
     prefs_.putInt("fineAng", angle);
 }
 
-// --- Abfuellung Setter ---
+// --- Filling Setters ---
 
 void ConfigManager::setTargetWeight(float weight) {
     cfg_.targetWeight = weight;
@@ -323,7 +323,7 @@ void ConfigManager::setFineThresholdPct(float pct) {
     prefs_.putFloat("finePct", pct);
 }
 
-// --- Charge Setter ---
+// --- Batch Setters ---
 
 void ConfigManager::setBatchNumber(const char* batch) {
     strncpy(cfg_.batchNumber, batch, sizeof(cfg_.batchNumber) - 1);
@@ -354,7 +354,7 @@ void ConfigManager::setBucketNumber(uint32_t num) {
     prefs_.putUInt("bucketNr", num);
 }
 
-// --- Waage Setter ---
+// --- Scale Setters ---
 
 void ConfigManager::setCalibrationFactor(float factor) {
     cfg_.calibrationFactor = factor;

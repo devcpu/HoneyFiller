@@ -1,6 +1,6 @@
 /**
  * @file MqttClient.cpp
- * @brief Implementierung des MQTT-Clients.
+ * @brief Implementation of the MQTT client.
  */
 
 #include "MqttClient.h"
@@ -8,7 +8,7 @@
 #include <cstdio>
 #include <cstring>
 
-/// Minimaler Abstand zwischen Reconnect-Versuchen (5 Sekunden)
+/// Minimum interval between reconnect attempts (5 seconds)
 static constexpr uint32_t RECONNECT_INTERVAL_MS = 5000;
 
 MqttClient::MqttClient(ConfigManager& config)
@@ -23,13 +23,13 @@ MqttClient::MqttClient(ConfigManager& config)
 bool MqttClient::begin() {
     enabled_ = config_.isMqttEnabled();
     if (!enabled_) {
-        log_i("MQTT deaktiviert");
+        log_i("MQTT disabled");
         return true;
     }
 
-    // TLS oder Plain Client zuweisen
+    // Assign TLS or plain client
     if (config_.isMqttTLS()) {
-        secureClient_.setInsecure();  // Zertifikatsvalidierung ueberspringen
+        secureClient_.setInsecure();  // Skip certificate validation
         mqttClient_.setClient(secureClient_);
     } else {
         mqttClient_.setClient(wifiClient_);
@@ -38,7 +38,7 @@ bool MqttClient::begin() {
     mqttClient_.setServer(config_.getMqttServer(), config_.getMqttPort());
     mqttClient_.setBufferSize(512);
 
-    log_i("MQTT konfiguriert: %s:%d (TLS=%d)",
+    log_i("MQTT configured: %s:%d (TLS=%d)",
           config_.getMqttServer(), config_.getMqttPort(), config_.isMqttTLS());
 
     return reconnect();
@@ -55,7 +55,7 @@ void MqttClient::loop() {
     if (mqttClient_.connected()) {
         mqttClient_.loop();
     } else {
-        // Reconnect mit Rate-Limiting
+        // Reconnect with rate limiting
         uint32_t now = millis();
         if ((now - lastReconnectMs_) >= RECONNECT_INTERVAL_MS) {
             lastReconnectMs_ = now;
@@ -75,13 +75,13 @@ bool MqttClient::publish(const FillingResult& result) {
 
     int len = formatJson(result, jsonBuf_, sizeof(jsonBuf_));
     if (len <= 0) {
-        snprintf(errorMsg_, sizeof(errorMsg_), "JSON-Serialisierung fehlgeschlagen");
+        snprintf(errorMsg_, sizeof(errorMsg_), "JSON serialization failed");
         return false;
     }
 
     bool ok = mqttClient_.publish(config_.getMqttTopic(), jsonBuf_, len);
     if (!ok) {
-        snprintf(errorMsg_, sizeof(errorMsg_), "MQTT publish fehlgeschlagen");
+        snprintf(errorMsg_, sizeof(errorMsg_), "MQTT publish failed");
         log_w("MQTT publish failed on topic %s", config_.getMqttTopic());
         return false;
     }
@@ -108,10 +108,10 @@ bool MqttClient::reconnect() {
 
     if (connected) {
         clearError();
-        log_i("MQTT verbunden mit %s", config_.getMqttServer());
+        log_i("MQTT connected to %s", config_.getMqttServer());
         return true;
     } else {
-        snprintf(errorMsg_, sizeof(errorMsg_), "MQTT Verbindung fehlgeschlagen (rc=%d)",
+        snprintf(errorMsg_, sizeof(errorMsg_), "MQTT connection failed (rc=%d)",
                  mqttClient_.state());
         log_w("MQTT connect failed: rc=%d", mqttClient_.state());
         return false;

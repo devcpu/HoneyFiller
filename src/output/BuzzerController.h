@@ -1,10 +1,10 @@
 /**
  * @file BuzzerController.h
- * @brief Buzzer-Steuerung fuer akustische Signale.
+ * @brief Buzzer control for acoustic signals.
  *
- * Verwendet die ESP32 LEDC-PWM Hardware fuer Tonerzeugung.
- * Patterns (3x Beep, Error-Tone) werden non-blocking via
- * FreeRTOS Software-Timer abgespielt.
+ * Uses the ESP32 LEDC PWM hardware for tone generation.
+ * Patterns (3x beep, error tone) are played non-blocking
+ * via FreeRTOS software timers.
  */
 
 #pragma once
@@ -15,52 +15,52 @@
 
 /**
  * @class BuzzerController
- * @brief Nicht-blockierende Buzzer-Steuerung mit Pattern-Support.
+ * @brief Non-blocking buzzer control with pattern support.
  *
- * Benoetigt keinen eigenen Task — nutzt LEDC-Hardware und Software-Timer.
+ * Does not require a dedicated task — uses LEDC hardware and software timers.
  */
 class BuzzerController {
 public:
     /**
-     * @brief LEDC-Kanal konfigurieren und Buzzer initialisieren.
+     * @brief Configure LEDC channel and initialize buzzer.
      */
     void begin();
 
     /**
-     * @brief 3x kurzer Beep — Fuellung abgeschlossen.
+     * @brief 3x short beep — filling complete.
      */
     void beepComplete();
 
     /**
-     * @brief Langer Beep — Fehler/Warnung.
+     * @brief Long beep — error/warning.
      */
     void beepError();
 
     /**
-     * @brief Einzelner kurzer Beep.
+     * @brief Single short beep.
      */
     void beepOnce();
 
     /**
-     * @brief Buzzer sofort stoppen.
+     * @brief Stop buzzer immediately.
      */
     void stop();
 
 private:
     /**
-     * @brief Timer-Callback fuer Beep-Pattern.
-     * @param xTimer FreeRTOS Timer-Handle.
+     * @brief Timer callback for beep pattern.
+     * @param xTimer FreeRTOS timer handle.
      */
     static void patternCallback(TimerHandle_t xTimer);
 
     /**
-     * @brief Ton ein-/ausschalten.
-     * @param on true = Ton an, false = Ton aus.
+     * @brief Turn tone on or off.
+     * @param on true = tone on, false = tone off.
      */
     void toneOn(bool on);
 
-    TimerHandle_t patternTimer_ = nullptr;  ///< FreeRTOS Software-Timer
-    uint8_t patternStep_ = 0;               ///< Aktueller Schritt im Pattern
-    uint8_t patternTotal_ = 0;              ///< Gesamtzahl Schritte
-    uint8_t ledcChannel_ = 0;               ///< LEDC-Kanal fuer PWM
+    TimerHandle_t patternTimer_ = nullptr;  ///< FreeRTOS software timer
+    uint8_t patternStep_ = 0;               ///< Current step in the pattern
+    uint8_t patternTotal_ = 0;              ///< Total number of steps
+    uint8_t ledcChannel_ = 0;               ///< LEDC channel for PWM
 };

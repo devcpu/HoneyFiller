@@ -1,10 +1,9 @@
 /**
  * @file FillingTypes.h
- * @brief Gemeinsame Enums und Structs fuer das Fuellsystem.
+ * @brief Common enums and structs for the filling system.
  *
- * Diese Datei definiert alle geteilten Typdefinitionen, die von mehreren
- * Modulen (FillingStateMachine, SmartFilling, SafetyManager, WebServer)
- * verwendet werden.
+ * This file defines all shared type definitions used by multiple
+ * modules (FillingStateMachine, SmartFilling, SafetyManager, WebServer).
  */
 
 #pragma once
@@ -12,66 +11,66 @@
 #include <cstdint>
 
 /**
- * @brief Zustaende der Fuell-State-Machine.
+ * @brief States of the filling state machine.
  */
 enum class FillingState : uint8_t {
-    IDLE,               ///< Warte auf Glas
-    GLASS_DETECTED,     ///< Glas auf Waage erkannt, Tara wird eingeleitet
-    TARING,             ///< Tara-Vorgang laeuft
-    FILLING_MAIN,       ///< Hauptfuellung (grosser Winkel)
-    FILLING_FINE,       ///< Feinfuellung (kleiner Winkel)
-    CLOSING,            ///< Ventil schliesst, Nachlauf
-    COOLDOWN,           ///< 3s Wartezeit, Endgewicht messen
-    COMPLETE,           ///< Fertig — Buzzer + gruene LED
-    GLASS_REMOVED,      ///< Glas entnommen, Vorbereitung naechstes
-    PANIC,              ///< Notaus aktiv
-    ERROR               ///< Nicht-Panic Fehler
+    IDLE,               ///< Waiting for jar
+    GLASS_DETECTED,     ///< Jar detected on scale, tare initiated
+    TARING,             ///< Tare operation in progress
+    FILLING_MAIN,       ///< Main filling (large angle)
+    FILLING_FINE,       ///< Fine filling (small angle)
+    CLOSING,            ///< Valve closing, drip phase
+    COOLDOWN,           ///< 3s wait period, measuring final weight
+    COMPLETE,           ///< Done — buzzer + green LED
+    GLASS_REMOVED,      ///< Jar removed, preparing for next
+    PANIC,              ///< Emergency stop active
+    ERROR               ///< Non-panic error
 };
 
 /**
- * @brief Betriebsmodi der Maschine.
+ * @brief Operating modes of the machine.
  */
 enum class OperatingMode : uint8_t {
-    STOPPED,            ///< Gestoppt, keine Automatik
-    MANUAL,             ///< Handbetrieb (Touch/Web-Buttons)
-    AUTOMATIC           ///< Vollautomatik mit Smart-Filling
+    STOPPED,            ///< Stopped, no automation
+    MANUAL,             ///< Manual operation (touch/web buttons)
+    AUTOMATIC           ///< Fully automatic with smart filling
 };
 
 /**
- * @brief Gruende fuer einen Panic-Stop.
+ * @brief Reasons for a panic stop.
  */
 enum class PanicReason : uint8_t {
-    NONE,               ///< Kein Panic aktiv
-    TOUCH_PANIC,        ///< Panic-Touchsensor ausgeloest
-    NO_WEIGHT_CHANGE,   ///< Kein Gewichtsanstieg bei offenem Ventil (5s)
-    WEIGHT_DROP,        ///< Gewicht waehrend Fuellung um >10g gefallen
-    WEIGHT_OVERSHOOT,   ///< Gewicht > Zielgewicht + 10g
-    WATCHDOG,           ///< Watchdog-Timeout (FillingTask haengt)
-    SYSTEM_ERROR        ///< Allgemeiner Systemfehler
+    NONE,               ///< No panic active
+    TOUCH_PANIC,        ///< Panic touch sensor triggered
+    NO_WEIGHT_CHANGE,   ///< No weight increase with open valve (5s)
+    WEIGHT_DROP,        ///< Weight dropped by >10g during filling
+    WEIGHT_OVERSHOOT,   ///< Weight > target weight + 10g
+    WATCHDOG,           ///< Watchdog timeout (FillingTask hung)
+    SYSTEM_ERROR        ///< General system error
 };
 
 /**
- * @brief Ergebnis einer abgeschlossenen Glasfuellung.
+ * @brief Result of a completed jar filling.
  *
- * Wird in die resultQueue eingereiht fuer MQTT/API-Reporting.
+ * Enqueued into the resultQueue for MQTT/API reporting.
  */
 struct FillingResult {
-    float targetWeight;     ///< Konfiguriertes Zielgewicht in g
-    float actualWeight;     ///< Tatsaechliches Endgewicht in g
-    float dripAmount;       ///< Nachgelaufener Honig in g
-    uint32_t fillTimeMs;    ///< Fuellzeit in Millisekunden
-    uint32_t jarNumber;     ///< Laufende Glasnummer dieser Session
-    char batchNumber[33];   ///< Chargennummer
-    char fillDate[11];      ///< Abfuelldatum (YYYY-MM-DD)
-    char honeyType[33];     ///< Honigsorte
+    float targetWeight;     ///< Configured target weight in g
+    float actualWeight;     ///< Actual final weight in g
+    float dripAmount;       ///< Post-closure drip amount in g
+    uint32_t fillTimeMs;    ///< Fill time in milliseconds
+    uint32_t jarNumber;     ///< Running jar number for this session
+    char batchNumber[33];   ///< Batch number
+    char fillDate[11];      ///< Fill date (YYYY-MM-DD)
+    char honeyType[33];     ///< Honey type
 };
 
 /**
- * @brief Konsistenz-Profil, ermittelt durch SmartFilling.
+ * @brief Consistency profile, determined by SmartFilling.
  */
 struct ConsistencyProfile {
-    float flowRateGPerSec;          ///< Gemessene Fliessrate in g/s
-    int recommendedFillAngle;       ///< Empfohlener Hauptfuellwinkel
-    int recommendedFineAngle;       ///< Empfohlener Feinfuellwinkel
-    float recommendedFineThreshold; ///< Umschalt-Schwelle Haupt->Fein (0.85-0.90)
+    float flowRateGPerSec;          ///< Measured flow rate in g/s
+    int recommendedFillAngle;       ///< Recommended main fill angle
+    int recommendedFineAngle;       ///< Recommended fine fill angle
+    float recommendedFineThreshold; ///< Switch threshold main->fine (0.85-0.90)
 };

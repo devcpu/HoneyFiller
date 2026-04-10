@@ -1,9 +1,9 @@
 /**
  * @file pins.h
- * @brief Pin-Definitionen fuer die Honey Filling Machine.
+ * @brief Pin definitions for the Honey Filling Machine.
  *
- * Alle Pins koennen via platformio.ini Build-Flags ueberschrieben werden,
- * z.B. -DPIN_SERVO=19. Die hier definierten Werte sind sinnvolle Defaults.
+ * All pins can be overridden via platformio.ini build flags,
+ * e.g. -DPIN_SERVO=19. The values defined here are sensible defaults.
  */
 
 #pragma once

@@ -1,6 +1,6 @@
 /**
  * @file Scale.cpp
- * @brief Implementierung der HX711-basierten Waagen-Klasse.
+ * @brief Implementation of the HX711-based scale class.
  */
 
 #include "Scale.h"
@@ -30,10 +30,10 @@ bool Scale::begin() {
     }
 
     hx711_.begin();
-    hx711_.start(2000, true);  // 2 Sekunden Stabilisierung, Tara
+    hx711_.start(2000, true);  // 2 seconds stabilization, tare
 
     if (hx711_.getTareTimeoutFlag()) {
-        log_e("HX711 Tara Timeout");
+        log_e("HX711 tare timeout");
         return false;
     }
 
@@ -50,13 +50,13 @@ void Scale::taskLoop() {
         return;
     }
 
-    // Asynchrone Tara-Anfrage verarbeiten
+    // Process asynchronous tare request
     if (tareRequested_) {
         hx711_.tareNoDelay();
         tareRequested_ = false;
     }
 
-    // Asynchrone Kalibrierung verarbeiten
+    // Process asynchronous calibration request
     if (calibrateRequested_) {
         hx711_.refreshDataSet();
         float newCalFactor = hx711_.getNewCalibration(calibrateKnownWeight_);
@@ -65,24 +65,24 @@ void Scale::taskLoop() {
         calibrateRequested_ = false;
     }
 
-    // Non-blocking Update: prueft ob neue Daten vom HX711 verfuegbar
+    // Non-blocking update: check if new data from HX711 is available
     if (hx711_.update()) {
         float smoothed = hx711_.getData();
-        float raw = hx711_.getData();  // HX711_ADC gibt immer den letzten Wert
+        float raw = hx711_.getData();  // HX711_ADC always returns the last value
 
-        // Stabilitaetserkennung
+        // Stability detection
         float diff = fabsf(smoothed - lastStableWeight_);
         uint32_t now = millis();
 
         if (diff > DEFAULT_SCALE_STABLE_TOL) {
-            // Gewicht hat sich geaendert
+            // Weight has changed
             lastStableWeight_ = smoothed;
             stableStartMs_ = now;
         }
 
         bool currentlyStable = (now - stableStartMs_) >= DEFAULT_SCALE_STABLE_MS;
 
-        // Thread-sicheres Update
+        // Thread-safe update
         if (xSemaphoreTake(dataMutex_, pdMS_TO_TICKS(5)) == pdTRUE) {
             currentWeight_ = smoothed;
             rawWeight_ = raw;
@@ -91,12 +91,12 @@ void Scale::taskLoop() {
         }
     }
 
-    // Tara-Zustand pruefen (non-blocking)
+    // Check tare status (non-blocking)
     if (hx711_.getTareStatus()) {
         log_i("Tare complete");
     }
 
-    // ~80 Hz Abtastrate (12.5ms Zyklus)
+    // ~80 Hz sampling rate (12.5ms cycle)
     vTaskDelay(pdMS_TO_TICKS(12));
 }
 
@@ -119,7 +119,7 @@ float Scale::getRawWeightGrams() const {
 }
 
 bool Scale::isStable(float toleranceG) const {
-    (void)toleranceG;  // Toleranz wird in taskLoop via DEFAULT_SCALE_STABLE_TOL verwendet
+    (void)toleranceG;  // Tolerance is applied in taskLoop via DEFAULT_SCALE_STABLE_TOL
     bool s = false;
     if (xSemaphoreTake(dataMutex_, pdMS_TO_TICKS(10)) == pdTRUE) {
         s = stable_;

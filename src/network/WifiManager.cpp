@@ -1,6 +1,6 @@
 /**
  * @file WifiManager.cpp
- * @brief Implementierung der WiFi-Verwaltung.
+ * @brief Implementation of WiFi management.
  */
 
 #include "WifiManager.h"
@@ -26,7 +26,7 @@ void WifiManager::startAP(ConfigManager& config) {
     const char* ssid = config.getSSID();
     const char* password = config.getPassword();
 
-    // Fallback auf Defaults wenn leer
+    // Fall back to defaults if empty
     if (strlen(ssid) == 0) {
         ssid = DEFAULT_AP_SSID;
     }
@@ -37,10 +37,10 @@ void WifiManager::startAP(ConfigManager& config) {
     WiFi.mode(WIFI_AP);
     WiFi.softAP(ssid, password);
 
-    // AP-IP ist standardmaessig 192.168.4.1
+    // AP IP defaults to 192.168.4.1
     connected_ = true;
 
-    log_i("WiFi AP gestartet: SSID=%s, IP=%s", ssid, WiFi.softAPIP().toString().c_str());
+    log_i("WiFi AP started: SSID=%s, IP=%s", ssid, WiFi.softAPIP().toString().c_str());
 }
 
 void WifiManager::startClient(ConfigManager& config) {
@@ -50,14 +50,14 @@ void WifiManager::startClient(ConfigManager& config) {
     const char* password = config.getPassword();
 
     if (strlen(ssid) == 0) {
-        log_w("Keine SSID konfiguriert, starte AP stattdessen");
+        log_w("No SSID configured, starting AP instead");
         startAP(config);
         return;
     }
 
     WiFi.mode(WIFI_STA);
 
-    // Statische IP wenn konfiguriert
+    // Static IP if configured
     if (!config.isDHCP() && config.getIP() != 0) {
         IPAddress ip(config.getIP());
         IPAddress gw(config.getGateway());
@@ -68,9 +68,9 @@ void WifiManager::startClient(ConfigManager& config) {
 
     WiFi.begin(ssid, password);
 
-    log_i("WiFi Client verbindet mit: %s", ssid);
+    log_i("WiFi client connecting to: %s", ssid);
 
-    // Maximal 15 Sekunden auf Verbindung warten
+    // Wait up to 15 seconds for connection
     uint32_t startMs = millis();
     while (WiFi.status() != WL_CONNECTED && (millis() - startMs) < 15000) {
         delay(500);
@@ -80,16 +80,16 @@ void WifiManager::startClient(ConfigManager& config) {
 
     if (WiFi.status() == WL_CONNECTED) {
         connected_ = true;
-        log_i("WiFi verbunden: IP=%s", WiFi.localIP().toString().c_str());
+        log_i("WiFi connected: IP=%s", WiFi.localIP().toString().c_str());
     } else {
-        log_w("WiFi-Verbindung fehlgeschlagen, starte AP als Fallback");
+        log_w("WiFi connection failed, starting AP as fallback");
         startAP(config);
     }
 }
 
 bool WifiManager::isConnected() const {
     if (apMode_) {
-        return true;  // AP ist immer "verbunden"
+        return true;  // AP is always "connected"
     }
     return WiFi.status() == WL_CONNECTED;
 }

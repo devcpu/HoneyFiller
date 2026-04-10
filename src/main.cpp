@@ -1,9 +1,9 @@
 /**
  * @file main.cpp
- * @brief Entry-Point der Honig-Abfuellmaschine.
+ * @brief Entry point of the honey filling machine.
  *
- * Erstellt alle Module als statische Instanzen und startet die
- * FreeRTOS-Tasks. Phase 6: Vollstaendiges System mit MQTT/API Reporting.
+ * Creates all modules as static instances and starts the
+ * FreeRTOS tasks. Phase 6: Complete system with MQTT/API reporting.
  */
 
 #include <Arduino.h>
@@ -31,7 +31,7 @@
 #include "comms/MqttClient.h"
 #include "comms/ApiClient.h"
 
-// --- Statische Modul-Instanzen (keine Heap-Allokation) ---
+// --- Static module instances (no heap allocation) ---
 static ConfigManager configManager;
 static Scale scale(configManager);
 static ValveServo servo(configManager);
@@ -51,7 +51,7 @@ static HoneyWebServer webServer(configManager, scale, servo, filling,
 static MqttClient mqttClient(configManager);
 static ApiClient apiClient(configManager);
 
-// --- Statische Task-Stacks (keine Heap-Fragmentierung) ---
+// --- Static task stacks (no heap fragmentation) ---
 static StackType_t scaleTaskStack[4096 / sizeof(StackType_t)];
 static StaticTask_t scaleTaskTCB;
 
@@ -104,14 +104,14 @@ static void inputTask(void* p) {
     for (;;) { touchInput.taskLoop(); }
 }
 
-/** @brief DisplayTask — 4 Hz, Core 0, Prio 5. Aktualisiert OLED + leitet Touch-Events weiter. */
+/** @brief DisplayTask — 4 Hz, Core 0, Prio 5. Updates OLED and forwards touch events. */
 static void displayTask(void* p) {
     (void)p;
     QueueHandle_t touchQueue = touchInput.getEventQueue();
     char ipBuf[16];
 
     for (;;) {
-        // Touch-Events an FillingStateMachine weiterleiten
+        // Forward touch events to FillingStateMachine
         TouchEvent evt;
         while (touchQueue && xQueueReceive(touchQueue, &evt, 0) == pdTRUE) {
             switch (evt) {
@@ -135,7 +135,7 @@ static void displayTask(void* p) {
             }
         }
 
-        // Display aktualisieren
+        // Update display
         display.setWeight(scale.getWeightGrams());
         display.setMode(filling.getMode());
         display.setFillingState(filling.getState());
@@ -155,7 +155,7 @@ static void displayTask(void* p) {
     }
 }
 
-/** @brief WsBroadcastTask — 5 Hz, Core 0, Prio 4. Pusht Live-Daten via WebSocket. */
+/** @brief WsBroadcastTask — 5 Hz, Core 0, Prio 4. Pushes live data via WebSocket. */
 static void wsBroadcastTask(void* p) {
     (void)p;
     for (;;) {
@@ -167,9 +167,9 @@ static void wsBroadcastTask(void* p) {
 /**
  * @brief CommsTask — 1 Hz, Core 0, Prio 3.
  *
- * Liest abgeschlossene Fuellungen aus der resultQueue und
- * dispatcht sie an MQTT und/oder API. Non-blocking — Fehler
- * werden nur geloggt und auf dem Display angezeigt.
+ * Reads completed fillings from the resultQueue and
+ * dispatches them to MQTT and/or API. Non-blocking — errors
+ * are only logged and shown on the display.
  */
 static void commsTask(void* p) {
     (void)p;
@@ -179,15 +179,15 @@ static void commsTask(void* p) {
         // MQTT keepalive
         mqttClient.loop();
 
-        // Auf neue Ergebnisse pruefen
+        // Check for new results
         FillingResult result;
         if (resultQueue && xQueueReceive(resultQueue, &result, 0) == pdTRUE) {
-            log_i("CommsTask: Jar #%u erhalten (%.1f g)", result.jarNumber, result.actualWeight);
+            log_i("CommsTask: Jar #%u received (%.1f g)", result.jarNumber, result.actualWeight);
 
-            // MQTT publizieren
+            // Publish via MQTT
             if (configManager.isMqttEnabled()) {
                 if (!mqttClient.publish(result)) {
-                    log_w("MQTT publish fehlgeschlagen: %s", mqttClient.getLastError());
+                    log_w("MQTT publish failed: %s", mqttClient.getLastError());
                     display.setError(mqttClient.getLastError());
                 }
             }
@@ -195,7 +195,7 @@ static void commsTask(void* p) {
             // API POST
             if (configManager.isApiEnabled()) {
                 if (!apiClient.postResult(result)) {
-                    log_w("API POST fehlgeschlagen: %s", apiClient.getLastError());
+                    log_w("API POST failed: %s", apiClient.getLastError());
                     display.setError(apiClient.getLastError());
                 }
             }
@@ -205,7 +205,7 @@ static void commsTask(void* p) {
     }
 }
 
-/// State-Name als String
+/// State name as string
 static const char* stateToStr(FillingState s) {
     switch (s) {
         case FillingState::IDLE:           return "IDLE";
@@ -232,13 +232,13 @@ static const char* modeToStr(OperatingMode m) {
     }
 }
 
-/** @brief SerialTask — Debug-Ausgabe und Kommandos (niedrige Prio). */
+/** @brief SerialTask — Debug output and commands (low priority). */
 static void serialTask(void* p) {
     (void)p;
     uint32_t lastPrint = 0;
 
     for (;;) {
-        // Status periodisch ausgeben (alle 2s — reduziert weil WebUI jetzt primaer)
+        // Print status periodically (every 2s — reduced because WebUI is now primary)
         uint32_t now = millis();
         if (now - lastPrint >= 2000) {
             lastPrint = now;
@@ -250,11 +250,11 @@ static void serialTask(void* p) {
                          filling.getJarCount());
         }
 
-        // Serial-Kommandos
+        // Serial commands
         if (Serial.available()) {
             char cmd = Serial.read();
             switch (cmd) {
-                case 't': scale.tare(); Serial.println("Tara"); break;
+                case 't': scale.tare(); Serial.println("Tare"); break;
                 case 'c': {
                     float w = Serial.parseFloat();
                     if (w > 0) { scale.calibrate(w); scale.saveCalibration(); }
@@ -280,7 +280,7 @@ static void serialTask(void* p) {
                     break;
                 case '\n': case '\r': break;
                 default:
-                    Serial.println("t=Tara c<g>=Cal o=Open f=Fine x=Close m=Mode p=Panic r=Reset i=Info");
+                    Serial.println("t=Tare c<g>=Cal o=Open f=Fine x=Close m=Mode p=Panic r=Reset i=Info");
                     break;
             }
         }
@@ -307,7 +307,7 @@ void setup() {
     // 1. ConfigManager
     configManager.begin();
 
-    // 2. Output (vor Safety)
+    // 2. Output (before Safety)
     leds.begin();
     buzzer.begin();
 
@@ -325,13 +325,13 @@ void setup() {
     // 6. Display
     display.begin();
 
-    // 7. Netzwerk
+    // 7. Network
     wifiManager.begin(configManager);
     char ipBuf[16];
     wifiManager.getIPStr(ipBuf, sizeof(ipBuf));
     Serial.printf("IP: %s (%s)\n", ipBuf, wifiManager.isAPMode() ? "AP" : "Client");
 
-    // 8. OTA (nach Netzwerk, vor WebServer)
+    // 8. OTA (after network, before WebServer)
     otaManager.begin();
 
     // 9. WebServer
@@ -341,10 +341,10 @@ void setup() {
     mqttClient.begin();
     apiClient.begin();
 
-    // 11. OTA-Boot bestaetigen (System laeuft stabil)
+    // 11. Confirm OTA boot (system running stable)
     otaManager.confirmBoot();
 
-    // --- FreeRTOS Tasks starten ---
+    // --- Start FreeRTOS tasks ---
     xTaskCreateStaticPinnedToCore(safetyTask, "Safety",
         sizeof(safetyTaskStack)/sizeof(StackType_t), nullptr,
         PRIORITY_SAFETY, safetyTaskStack, &safetyTaskTCB, 0);
@@ -375,9 +375,9 @@ void setup() {
 
     xTaskCreateStaticPinnedToCore(serialTask, "Serial",
         sizeof(serialTaskStack)/sizeof(StackType_t), nullptr,
-        2, serialTaskStack, &serialTaskTCB, 0);  // Prio 2, unter CommsTask
+        2, serialTaskStack, &serialTaskTCB, 0);  // Prio 2, below CommsTask
 
-    Serial.printf("System bereit. %d Tasks gestartet. Free heap: %u\n",
+    Serial.printf("System ready. %d tasks started. Free heap: %u\n",
                   8, ESP.getFreeHeap());
 }
 

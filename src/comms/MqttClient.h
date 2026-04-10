@@ -1,11 +1,11 @@
 /**
  * @file MqttClient.h
- * @brief Non-blocking MQTT-Client fuer Jar-Reporting.
+ * @brief Non-blocking MQTT client for jar reporting.
  *
- * Veroeffentlicht das Ergebnis jeder abgeschlossenen Fuellung
- * als JSON auf dem konfigurierten MQTT-Topic. Unterstuetzt TLS
- * via WiFiClientSecure. Ausfall blockiert nicht — es wird nur
- * eine Fehlermeldung fuer die WebUI bereitgestellt.
+ * Publishes the result of each completed filling as JSON
+ * on the configured MQTT topic. Supports TLS via
+ * WiFiClientSecure. Failure does not block — only an error
+ * message is provided for the WebUI.
  */
 
 #pragma once
@@ -18,75 +18,75 @@
 
 /**
  * @class MqttClient
- * @brief MQTT-Publisher fuer Fuell-Ergebnisse.
+ * @brief MQTT publisher for filling results.
  */
 class MqttClient {
 public:
     /**
-     * @brief Konstruktor.
-     * @param config Referenz auf ConfigManager.
+     * @brief Constructor.
+     * @param config Reference to ConfigManager.
      */
     explicit MqttClient(ConfigManager& config);
 
     /**
-     * @brief MQTT-Verbindung initialisieren (falls aktiviert).
-     * @return true wenn MQTT deaktiviert oder Verbindung hergestellt.
+     * @brief Initialize MQTT connection (if enabled).
+     * @return true if MQTT is disabled or connection established.
      */
     bool begin();
 
     /**
-     * @brief Verbindungsstatus pruefen.
-     * @return true wenn verbunden.
+     * @brief Check connection status.
+     * @return true if connected.
      */
     bool isConnected();
 
     /**
-     * @brief MQTT-Loop und ggf. Reconnect ausfuehren.
+     * @brief Execute MQTT loop and reconnect if needed.
      *
-     * Muss periodisch aufgerufen werden (aus CommsTask).
+     * Must be called periodically (from CommsTask).
      */
     void loop();
 
     /**
-     * @brief Fuell-Ergebnis als JSON publizieren.
-     * @param result Das zu publizierende Ergebnis.
-     * @return true bei Erfolg.
+     * @brief Publish filling result as JSON.
+     * @param result The result to publish.
+     * @return true on success.
      */
     bool publish(const FillingResult& result);
 
     /**
-     * @brief Letzter Fehlertext.
-     * @return Fehlerstring oder leerer String.
+     * @brief Last error text.
+     * @return Error string or empty string.
      */
     const char* getLastError() const { return errorMsg_; }
 
     /**
-     * @brief Fehlertext loeschen.
+     * @brief Clear error text.
      */
     void clearError() { errorMsg_[0] = '\0'; }
 
 private:
     /**
-     * @brief Verbindung herstellen oder wiederherstellen.
-     * @return true bei Erfolg.
+     * @brief Establish or re-establish connection.
+     * @return true on success.
      */
     bool reconnect();
 
     /**
-     * @brief FillingResult als JSON in Buffer serialisieren.
-     * @param result Ergebnis.
-     * @param buf Zielbuffer.
-     * @param bufLen Buffer-Laenge.
-     * @return Laenge des serialisierten JSON.
+     * @brief Serialize FillingResult as JSON into buffer.
+     * @param result Result.
+     * @param buf Destination buffer.
+     * @param bufLen Buffer length.
+     * @return Length of the serialized JSON.
      */
     int formatJson(const FillingResult& result, char* buf, size_t bufLen);
 
-    ConfigManager& config_;         ///< Konfiguration
-    WiFiClient wifiClient_;         ///< TCP-Client (unverschluesselt)
-    WiFiClientSecure secureClient_; ///< TLS-Client
-    PubSubClient mqttClient_;       ///< MQTT-Client
-    char errorMsg_[64];             ///< Letzter Fehler
-    char jsonBuf_[512];             ///< Pre-allokierter JSON-Buffer
-    uint32_t lastReconnectMs_;      ///< Letzer Reconnect-Versuch
-    bool enabled_;                  ///< MQTT in Config aktiviert?
+    ConfigManager& config_;         ///< Configuration
+    WiFiClient wifiClient_;         ///< TCP client (unencrypted)
+    WiFiClientSecure secureClient_; ///< TLS client
+    PubSubClient mqttClient_;       ///< MQTT client
+    char errorMsg_[64];             ///< Last error
+    char jsonBuf_[512];             ///< Pre-allocated JSON buffer
+    uint32_t lastReconnectMs_;      ///< Last reconnect attempt
+    bool enabled_;                  ///< MQTT enabled in config?
 };

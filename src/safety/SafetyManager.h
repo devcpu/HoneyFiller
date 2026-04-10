@@ -1,17 +1,17 @@
 /**
  * @file SafetyManager.h
- * @brief Sicherheitssystem mit Panic-Stop und Watchdog.
+ * @brief Safety system with panic stop and watchdog.
  *
- * Hoechste Prioritaet im System (Prio 22, Core 0). Ueberwacht:
- * - Panic-Touchsensor via Hardware-Interrupt (IRAM_ATTR)
- * - Software-Watchdog (FillingTask muss regelmaessig fuettern)
- * - Gewichts-Anomalien waehrend der Fuellung:
- *   - Kein Durchfluss (5s ohne Gewichtsaenderung)
- *   - Gewichtsabfall >10g (Glas entfernt)
- *   - Ueberfuellung (Gewicht > Ziel + 10g)
+ * Highest priority in the system (priority 22, Core 0). Monitors:
+ * - Panic touch sensor via hardware interrupt (IRAM_ATTR)
+ * - Software watchdog (FillingTask must feed it regularly)
+ * - Weight anomalies during filling:
+ *   - No flow (5s without weight change)
+ *   - Weight drop >10g (jar removed)
+ *   - Overfilling (weight > target + 10g)
  *
- * Bei Panic wird sofort servo.emergencyClose() aufgerufen,
- * unabhaengig davon auf welchem Core die Fuellung laeuft.
+ * On panic, servo.emergencyClose() is called immediately,
+ * regardless of which core the filling is running on.
  */
 
 #pragma once
@@ -26,14 +26,14 @@
 #include "output/LedController.h"
 #include "output/BuzzerController.h"
 
-/// Event-Bit fuer Panic-Signal
+/// Event bit for panic signal
 #define SAFETY_EVT_PANIC  BIT0
 
 /**
  * @class SafetyManager
- * @brief Zentrales Sicherheitsmodul mit ISR-basiertem Notaus.
+ * @brief Central safety module with ISR-based emergency stop.
  *
- * Verwendung:
+ * Usage:
  * @code
  *   SafetyManager safety(servo, scale, leds, buzzer);
  *   safety.begin();
@@ -46,112 +46,112 @@
 class SafetyManager {
 public:
     /**
-     * @brief Konstruktor.
-     * @param servo Referenz auf ValveServo fuer emergencyClose().
-     * @param scale Referenz auf Scale fuer Gewichtsueberwachung.
-     * @param leds Referenz auf LedController fuer rote LED.
-     * @param buzzer Referenz auf BuzzerController fuer Alarm-Ton.
+     * @brief Constructor.
+     * @param servo Reference to ValveServo for emergencyClose().
+     * @param scale Reference to Scale for weight monitoring.
+     * @param leds Reference to LedController for red LED.
+     * @param buzzer Reference to BuzzerController for alarm tone.
      */
     SafetyManager(ValveServo& servo, Scale& scale,
                   LedController& leds, BuzzerController& buzzer);
 
     /**
-     * @brief Touch-Interrupt registrieren, Watchdog starten, Event-Group erstellen.
-     * @return true bei Erfolg.
+     * @brief Register touch interrupt, start watchdog, create event group.
+     * @return true on success.
      */
     bool begin();
 
     /**
-     * @brief Hauptschleife fuer den SafetyTask (20 Hz auf Core 0).
+     * @brief Main loop for the SafetyTask (20 Hz on Core 0).
      *
-     * Ueberwacht Gewicht und Watchdog-Status.
+     * Monitors weight and watchdog status.
      */
     void taskLoop();
 
     /**
-     * @brief Pruefen ob Panic aktiv ist (thread-sicher).
-     * @return true wenn Panic-Stop ausgeloest.
+     * @brief Check whether panic is active (thread-safe).
+     * @return true if panic stop has been triggered.
      */
     bool isPanic() const;
 
     /**
-     * @brief Panic-Grund abfragen.
-     * @return Aktueller PanicReason.
+     * @brief Query panic reason.
+     * @return Current PanicReason.
      */
     PanicReason getPanicReason() const;
 
     /**
-     * @brief Panic bestaetigen und zuruecksetzen.
+     * @brief Acknowledge and reset the panic state.
      *
-     * Setzt den Panic-Zustand zurueck, damit die Maschine
-     * wieder in IDLE gehen kann. Muss vom Benutzer ausgeloest werden.
+     * Resets the panic state so the machine can return to IDLE.
+     * Must be triggered by the user.
      */
     void clearPanic();
 
     /**
-     * @brief Panic ausloesen (kann aus jedem Kontext aufgerufen werden).
-     * @param reason Grund fuer den Panic-Stop.
+     * @brief Trigger a panic (can be called from any context).
+     * @param reason Reason for the panic stop.
      */
     void triggerPanic(PanicReason reason);
 
     /**
-     * @brief Dem SafetyManager mitteilen ob gerade gefuellt wird.
+     * @brief Inform the SafetyManager whether filling is active.
      *
-     * Aktiviert die Gewichtsueberwachung nur waehrend der Fuellung.
-     * @param active true wenn Fuellung laeuft.
+     * Enables weight monitoring only during filling.
+     * @param active true if filling is in progress.
      */
     void setFillingActive(bool active);
 
     /**
-     * @brief Aktuelles Zielgewicht setzen (fuer Overshoot-Erkennung).
-     * @param target Zielgewicht in Gramm.
+     * @brief Set the current target weight (for overshoot detection).
+     * @param target Target weight in grams.
      */
     void setTargetWeight(float target);
 
     /**
-     * @brief Watchdog fuettern — muss vom FillingTask periodisch aufgerufen werden.
+     * @brief Feed the watchdog — must be called periodically by the FillingTask.
      */
     void feedWatchdog();
 
     /**
-     * @brief Event-Group fuer externe Panic-Signalisierung.
-     * @return Handle der EventGroup (Bit SAFETY_EVT_PANIC).
+     * @brief Event group for external panic signaling.
+     * @return Handle of the EventGroup (bit SAFETY_EVT_PANIC).
      */
     EventGroupHandle_t getEventGroup() const { return safetyEvents_; }
 
 private:
     /**
-     * @brief ISR fuer Panic-Touchsensor (IRAM_ATTR).
+     * @brief ISR for the panic touch sensor (IRAM_ATTR).
      *
-     * Ruft direkt emergencyClose() auf dem Servo auf und setzt panicActive_.
+     * Calls emergencyClose() on the servo directly and sets panicActive_.
      */
     static void IRAM_ATTR panicISR();
 
     /**
-     * @brief Watchdog-Timer Callback.
-     * @param xTimer FreeRTOS Timer-Handle.
+     * @brief Watchdog timer callback.
+     * @param xTimer FreeRTOS timer handle.
      */
     static void watchdogCallback(TimerHandle_t xTimer);
 
-    /// Singleton-Pointer fuer ISR-Zugriff
+    /// Singleton pointer for ISR access
     static SafetyManager* instance_;
 
-    ValveServo& servo_;             ///< Servo-Referenz fuer Notschliessung
-    Scale& scale_;                  ///< Waage-Referenz fuer Gewichtsueberwachung
-    LedController& leds_;           ///< LED-Referenz fuer Panic-Anzeige
-    BuzzerController& buzzer_;      ///< Buzzer-Referenz fuer Alarm
+    ValveServo& servo_;             ///< Servo reference for emergency closure
+    Scale& scale_;                  ///< Scale reference for weight monitoring
+    LedController& leds_;           ///< LED reference for panic indication
+    BuzzerController& buzzer_;      ///< Buzzer reference for alarm
 
-    volatile bool panicActive_;     ///< Panic-Flag (volatile fuer ISR)
-    volatile PanicReason panicReason_;  ///< Panic-Grund
-    portMUX_TYPE spinlock_;         ///< Spinlock fuer ISR-sichere Zugriffe
+    volatile bool panicActive_;     ///< Panic flag (volatile for ISR)
+    volatile PanicReason panicReason_;  ///< Panic reason
+    portMUX_TYPE spinlock_;         ///< Spinlock for ISR-safe access
 
-    bool fillingActive_;            ///< Ist gerade eine Fuellung aktiv?
-    float targetWeight_;            ///< Aktuelles Zielgewicht
-    float lastWeight_;              ///< Letztes gemessenes Gewicht
-    uint32_t lastWeightChangeMs_;   ///< Zeitpunkt der letzten Gewichtsaenderung
+    bool fillingActive_;            ///< Is a filling currently active?
+    float targetWeight_;            ///< Current target weight
+    float lastWeight_;              ///< Last measured weight
+    uint32_t lastWeightChangeMs_;   ///< Timestamp of the last weight change
 
-    TimerHandle_t watchdogTimer_;   ///< Software-Watchdog Timer
-    volatile bool watchdogFed_;     ///< Wurde der Watchdog gefuettert?
+    TimerHandle_t watchdogTimer_;   ///< Software watchdog timer
+    volatile bool watchdogFed_;     ///< Has the watchdog been fed?
 
-    EventGroupHandle_t safetyEvents_;  ///< Event-Group fuer Panic-Signal
+    EventGroupHandle_t safetyEvents_;  ///< Event group for panic signal
 };

@@ -1,11 +1,10 @@
 /**
  * @file ConfigManager.h
- * @brief NVS-basierte Konfigurationsverwaltung.
+ * @brief NVS-based configuration management.
  *
- * Alle Einstellungen werden im NVS (Non-Volatile Storage) des ESP32
- * persistiert und im RAM gecacht. Lese-Zugriffe erfolgen direkt aus
- * dem Cache (kein NVS-Zugriff), Schreib-Zugriffe aktualisieren
- * sowohl NVS als auch Cache.
+ * All settings are persisted in the ESP32's NVS (Non-Volatile Storage)
+ * and cached in RAM. Read accesses are served directly from the cache
+ * (no NVS access), write accesses update both NVS and cache.
  */
 
 #pragma once
@@ -14,68 +13,68 @@
 #include <cstdint>
 
 /**
- * @brief Gecachte Konfigurationsstruktur.
+ * @brief Cached configuration structure.
  *
- * Alle Konfigurationswerte in einem zusammenhaengenden Struct,
- * einmalig allokiert — kein Heap-Fragmentierungsrisiko.
+ * All configuration values in a contiguous struct,
+ * allocated once — no heap fragmentation risk.
  */
 struct Config {
-    // --- Netzwerk ---
-    bool apMode;                ///< true = Access-Point, false = Client
-    char ssid[33];              ///< WLAN SSID
-    char password[65];          ///< WLAN Passwort
-    bool dhcp;                  ///< true = DHCP, false = statische IP
-    uint32_t ip;                ///< Statische IP (Network-Byte-Order)
+    // --- Network ---
+    bool apMode;                ///< true = Access Point, false = Client
+    char ssid[33];              ///< WiFi SSID
+    char password[65];          ///< WiFi password
+    bool dhcp;                  ///< true = DHCP, false = static IP
+    uint32_t ip;                ///< Static IP (network byte order)
     uint32_t gateway;           ///< Gateway
-    uint32_t subnet;            ///< Subnetzmaske
-    uint32_t dns;               ///< DNS-Server
+    uint32_t subnet;            ///< Subnet mask
+    uint32_t dns;               ///< DNS server
 
     // --- MQTT ---
-    bool mqttEnabled;           ///< MQTT aktiv
-    bool mqttTLS;               ///< MQTT mit TLS
-    char mqttServer[65];        ///< MQTT-Broker Adresse
-    uint16_t mqttPort;          ///< MQTT-Port (default 1883/8883)
-    char mqttUser[33];          ///< MQTT-Benutzername
-    char mqttPassword[65];      ///< MQTT-Passwort
-    char mqttTopic[65];         ///< MQTT-Topic
+    bool mqttEnabled;           ///< MQTT enabled
+    bool mqttTLS;               ///< MQTT with TLS
+    char mqttServer[65];        ///< MQTT broker address
+    uint16_t mqttPort;          ///< MQTT port (default 1883/8883)
+    char mqttUser[33];          ///< MQTT username
+    char mqttPassword[65];      ///< MQTT password
+    char mqttTopic[65];         ///< MQTT topic
 
     // --- API ---
-    bool apiEnabled;            ///< REST-API Reporting aktiv
-    bool apiTLS;                ///< API mit TLS
-    char apiEndpoint[129];      ///< API-Endpoint (IP/Name + Pfad)
-    char apiUser[33];           ///< API-Benutzername
-    char apiToken[129];         ///< API-Passwort/Token
+    bool apiEnabled;            ///< REST API reporting enabled
+    bool apiTLS;                ///< API with TLS
+    char apiEndpoint[129];      ///< API endpoint (IP/hostname + path)
+    char apiUser[33];           ///< API username
+    char apiToken[129];         ///< API password/token
 
     // --- Servo ---
-    int servoMin;               ///< Minimaler Servo-Winkel (geschlossen)
-    int servoMax;               ///< Maximaler Servo-Winkel
-    int fillAngleMax;           ///< Hauptfuellung max. Winkel
-    int fillAngleMin;           ///< Hauptfuellung min. Winkel
-    int fineAngle;              ///< Feinfuell-Winkel
+    int servoMin;               ///< Minimum servo angle (closed)
+    int servoMax;               ///< Maximum servo angle
+    int fillAngleMax;           ///< Main filling max angle
+    int fillAngleMin;           ///< Main filling min angle
+    int fineAngle;              ///< Fine filling angle
 
-    // --- Abfuellung ---
-    float targetWeight;         ///< Zielgewicht in Gramm
-    float emptyGlassWeight;     ///< Leergewicht Glas in Gramm
-    float glassTolerance;       ///< Toleranz fuer Glas-Erkennung in Gramm
-    float fineThresholdPct;     ///< Umschalt-Schwelle auf Feinfuellung (0.85-0.90)
+    // --- Filling ---
+    float targetWeight;         ///< Target weight in grams
+    float emptyGlassWeight;     ///< Empty glass weight in grams
+    float glassTolerance;       ///< Tolerance for glass detection in grams
+    float fineThresholdPct;     ///< Threshold for switching to fine filling (0.85-0.90)
 
-    // --- Charge ---
-    char batchNumber[33];       ///< Chargennummer
-    char fillDate[11];          ///< Abfuelldatum (YYYY-MM-DD)
-    char honeyType[33];         ///< Honigsorte
-    char harvestDate[11];       ///< Erntedatum
-    uint32_t bucketNumber;      ///< Eimernummer
+    // --- Batch ---
+    char batchNumber[33];       ///< Batch number
+    char fillDate[11];          ///< Fill date (YYYY-MM-DD)
+    char honeyType[33];         ///< Honey variety
+    char harvestDate[11];       ///< Harvest date
+    uint32_t bucketNumber;      ///< Bucket number
 
-    // --- Waage ---
-    float calibrationFactor;    ///< HX711 Kalibrierfaktor
-    long tareOffset;            ///< HX711 Tara-Offset
+    // --- Scale ---
+    float calibrationFactor;    ///< HX711 calibration factor
+    long tareOffset;            ///< HX711 tare offset
 };
 
 /**
  * @class ConfigManager
- * @brief Verwaltet alle Konfigurationseinstellungen via NVS.
+ * @brief Manages all configuration settings via NVS.
  *
- * Verwendung:
+ * Usage:
  * @code
  *   ConfigManager config;
  *   config.begin();
@@ -86,17 +85,17 @@ struct Config {
 class ConfigManager {
 public:
     /**
-     * @brief NVS oeffnen und alle Werte in den Cache laden.
-     * @return true bei Erfolg, false bei NVS-Fehler.
+     * @brief Open NVS and load all values into the cache.
+     * @return true on success, false on NVS error.
      */
     bool begin();
 
     /**
-     * @brief Alle Konfigurationswerte auf Compile-time Defaults setzen und in NVS speichern.
+     * @brief Reset all configuration values to compile-time defaults and persist to NVS.
      */
     void loadDefaults();
 
-    // --- Netzwerk Getter ---
+    // --- Network Getters ---
     bool isAPMode() const { return cfg_.apMode; }
     const char* getSSID() const { return cfg_.ssid; }
     const char* getPassword() const { return cfg_.password; }
@@ -106,7 +105,7 @@ public:
     uint32_t getSubnet() const { return cfg_.subnet; }
     uint32_t getDNS() const { return cfg_.dns; }
 
-    // --- MQTT Getter ---
+    // --- MQTT Getters ---
     bool isMqttEnabled() const { return cfg_.mqttEnabled; }
     bool isMqttTLS() const { return cfg_.mqttTLS; }
     const char* getMqttServer() const { return cfg_.mqttServer; }
@@ -115,38 +114,38 @@ public:
     const char* getMqttPassword() const { return cfg_.mqttPassword; }
     const char* getMqttTopic() const { return cfg_.mqttTopic; }
 
-    // --- API Getter ---
+    // --- API Getters ---
     bool isApiEnabled() const { return cfg_.apiEnabled; }
     bool isApiTLS() const { return cfg_.apiTLS; }
     const char* getApiEndpoint() const { return cfg_.apiEndpoint; }
     const char* getApiUser() const { return cfg_.apiUser; }
     const char* getApiToken() const { return cfg_.apiToken; }
 
-    // --- Servo Getter ---
+    // --- Servo Getters ---
     int getServoMin() const { return cfg_.servoMin; }
     int getServoMax() const { return cfg_.servoMax; }
     int getFillAngleMax() const { return cfg_.fillAngleMax; }
     int getFillAngleMin() const { return cfg_.fillAngleMin; }
     int getFineAngle() const { return cfg_.fineAngle; }
 
-    // --- Abfuellung Getter ---
+    // --- Filling Getters ---
     float getTargetWeight() const { return cfg_.targetWeight; }
     float getEmptyGlassWeight() const { return cfg_.emptyGlassWeight; }
     float getGlassTolerance() const { return cfg_.glassTolerance; }
     float getFineThresholdPct() const { return cfg_.fineThresholdPct; }
 
-    // --- Charge Getter ---
+    // --- Batch Getters ---
     const char* getBatchNumber() const { return cfg_.batchNumber; }
     const char* getFillDate() const { return cfg_.fillDate; }
     const char* getHoneyType() const { return cfg_.honeyType; }
     const char* getHarvestDate() const { return cfg_.harvestDate; }
     uint32_t getBucketNumber() const { return cfg_.bucketNumber; }
 
-    // --- Waage Getter ---
+    // --- Scale Getters ---
     float getCalibrationFactor() const { return cfg_.calibrationFactor; }
     long getTareOffset() const { return cfg_.tareOffset; }
 
-    // --- Setter (schreiben NVS + aktualisieren Cache) ---
+    // --- Setters (write NVS + update cache) ---
     void setAPMode(bool ap);
     void setSSID(const char* ssid);
     void setPassword(const char* password);
@@ -191,17 +190,17 @@ public:
     void setTareOffset(long offset);
 
     /**
-     * @brief Direkter Zugriff auf die gecachte Config-Struktur (read-only).
-     * @return Konstante Referenz auf die Config.
+     * @brief Direct access to the cached config structure (read-only).
+     * @return Constant reference to the Config.
      */
     const Config& getConfig() const { return cfg_; }
 
 private:
-    Preferences prefs_;     ///< ESP32 NVS-Wrapper
-    Config cfg_;            ///< Gecachter Konfigurationszustand
+    Preferences prefs_;     ///< ESP32 NVS wrapper
+    Config cfg_;            ///< Cached configuration state
 
     /**
-     * @brief Alle Werte aus NVS in den Cache laden.
+     * @brief Load all values from NVS into the cache.
      */
     void loadFromNVS();
 };

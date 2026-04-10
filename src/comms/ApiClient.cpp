@@ -1,6 +1,6 @@
 /**
  * @file ApiClient.cpp
- * @brief Implementierung des REST-API Clients.
+ * @brief Implementation of the REST API client.
  */
 
 #include "ApiClient.h"
@@ -19,11 +19,11 @@ ApiClient::ApiClient(ConfigManager& config)
 bool ApiClient::begin() {
     enabled_ = config_.isApiEnabled();
     if (!enabled_) {
-        log_i("API-Reporting deaktiviert");
+        log_i("API reporting disabled");
         return true;
     }
 
-    log_i("API-Reporting konfiguriert: %s (TLS=%d)",
+    log_i("API reporting configured: %s (TLS=%d)",
           config_.getApiEndpoint(), config_.isApiTLS());
     return true;
 }
@@ -33,32 +33,32 @@ bool ApiClient::postResult(const FillingResult& result) {
 
     int jsonLen = formatJson(result, jsonBuf_, sizeof(jsonBuf_));
     if (jsonLen <= 0) {
-        snprintf(errorMsg_, sizeof(errorMsg_), "JSON-Serialisierung fehlgeschlagen");
+        snprintf(errorMsg_, sizeof(errorMsg_), "JSON serialization failed");
         return false;
     }
 
     buildUrl(urlBuf_, sizeof(urlBuf_));
 
     HTTPClient http;
-    http.setTimeout(5000);  // 5 Sekunden Timeout
+    http.setTimeout(5000);  // 5 second timeout
 
     if (!http.begin(urlBuf_)) {
-        snprintf(errorMsg_, sizeof(errorMsg_), "HTTP begin fehlgeschlagen");
+        snprintf(errorMsg_, sizeof(errorMsg_), "HTTP begin failed");
         log_w("API: begin failed for %s", urlBuf_);
         return false;
     }
 
     http.addHeader("Content-Type", "application/json");
 
-    // Authentifizierung
+    // Authentication
     const char* user = config_.getApiUser();
     const char* token = config_.getApiToken();
 
     if (strlen(user) > 0 && strlen(token) > 0) {
-        // Basic-Auth
+        // Basic auth
         http.setAuthorization(user, token);
     } else if (strlen(token) > 0) {
-        // Token-Auth (Bearer)
+        // Token auth (Bearer)
         char authHeader[160];
         snprintf(authHeader, sizeof(authHeader), "Bearer %s", token);
         http.addHeader("Authorization", authHeader);
@@ -69,7 +69,7 @@ bool ApiClient::postResult(const FillingResult& result) {
 
     if (httpCode >= 200 && httpCode < 300) {
         clearError();
-        log_i("API POST erfolgreich: %s (HTTP %d, %d bytes)",
+        log_i("API POST successful: %s (HTTP %d, %d bytes)",
               urlBuf_, httpCode, jsonLen);
         return true;
     } else if (httpCode > 0) {
@@ -77,7 +77,7 @@ bool ApiClient::postResult(const FillingResult& result) {
         log_w("API POST failed: HTTP %d", httpCode);
         return false;
     } else {
-        snprintf(errorMsg_, sizeof(errorMsg_), "API Verbindung fehlgeschlagen");
+        snprintf(errorMsg_, sizeof(errorMsg_), "API connection failed");
         log_w("API POST failed: %s", http.errorToString(httpCode).c_str());
         return false;
     }

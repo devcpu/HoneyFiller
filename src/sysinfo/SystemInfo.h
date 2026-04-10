@@ -1,10 +1,10 @@
 /**
  * @file SystemInfo.h
- * @brief System-Informationen (Version, Chip, Heap, Uptime etc.).
+ * @brief System information (version, chip, heap, uptime, etc.).
  *
- * Sammelt und formatiert alle Systeminformationen fuer die
- * System-Info Seite im Webinterface. Kein eigener Task —
- * wird on-demand vom WebServer aufgerufen.
+ * Collects and formats all system information for the
+ * system info page in the web interface. No dedicated task —
+ * called on-demand by the WebServer.
  */
 
 #pragma once
@@ -13,34 +13,34 @@
 
 /**
  * @class SystemInfo
- * @brief Stellt Systeminformationen als JSON bereit.
+ * @brief Provides system information as JSON.
  */
 class SystemInfo {
 public:
     /**
-     * @brief Alle Systeminformationen als JSON serialisieren.
-     * @param doc JsonDocument zum Befuellen.
+     * @brief Serialize all system information as JSON.
+     * @param doc JsonDocument to populate.
      */
     void toJson(JsonDocument& doc) const;
 
-    /** @brief Firmware-Version (Git-Tag). */
+    /** @brief Firmware version (Git tag). */
     const char* getVersion() const;
 
-    /** @brief Build-Zeitstempel. */
+    /** @brief Build timestamp. */
     const char* getBuildDate() const;
 
-    /** @brief Git-Commit-Hash. */
+    /** @brief Git commit hash. */
     const char* getGitHash() const;
 
-    /** @brief Freier Heap in Bytes. */
+    /** @brief Free heap in bytes. */
     uint32_t getFreeHeap() const;
 
-    /** @brief Minimal freier Heap seit Boot. */
+    /** @brief Minimum free heap since boot. */
     uint32_t getMinFreeHeap() const;
 
-    /** @brief Heap-Fragmentierung in Prozent. */
+    /** @brief Heap fragmentation in percent. */
     uint8_t getHeapFragmentation() const;
 
-    /** @brief Uptime in Sekunden. */
+    /** @brief Uptime in seconds. */
     uint32_t getUptimeSeconds() const;
 };

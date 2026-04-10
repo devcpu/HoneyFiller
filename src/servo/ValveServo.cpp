@@ -1,6 +1,6 @@
 /**
  * @file ValveServo.cpp
- * @brief Implementierung der Servo-basierten Ventilsteuerung.
+ * @brief Implementation of the servo-based valve control.
  */
 
 #include "ValveServo.h"
@@ -21,7 +21,7 @@ ValveServo::ValveServo(ConfigManager& config)
 bool ValveServo::begin() {
     reloadConfig();
 
-    servo_.attach(PIN_SERVO, 500, 2400);  // 500-2400us Pulsweite
+    servo_.attach(PIN_SERVO, 500, 2400);  // 500-2400us pulse width
     close();
 
     log_i("ValveServo initialized on pin %d, range %d-%d",
@@ -30,7 +30,7 @@ bool ValveServo::begin() {
 }
 
 void ValveServo::setAngle(int angle) {
-    // Clamping auf konfigurierten Bereich
+    // Clamp to configured range
     if (angle < minAngle_) angle = minAngle_;
     if (angle > maxAngle_) angle = maxAngle_;
 
@@ -58,12 +58,12 @@ void ValveServo::close() {
 }
 
 void ValveServo::emergencyClose() {
-    // ISR-sicher: Spinlock statt Mutex
+    // ISR-safe: spinlock instead of mutex
     portENTER_CRITICAL(&spinlock_);
     currentAngle_ = minAngle_;
     portEXIT_CRITICAL(&spinlock_);
 
-    // Servo.write() setzt nur den PWM-Duty-Cycle — schnell und sicher
+    // Servo.write() only sets the PWM duty cycle -- fast and safe
     servo_.write(minAngle_);
 }
 

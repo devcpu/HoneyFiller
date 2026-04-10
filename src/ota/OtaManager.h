@@ -1,12 +1,12 @@
 /**
  * @file OtaManager.h
- * @brief Firmware OTA-Update mit automatischem Rollback.
+ * @brief Firmware OTA update with automatic rollback.
  *
- * Verarbeitet chunked Firmware-Uploads via WebServer. Nach einem
- * erfolgreichen Update und Neustart laeuft ein 30-Sekunden-Timer.
- * Wird confirmBoot() aufgerufen (System stabil), wird die neue
- * Partition als gueltig markiert. Andernfalls bootet der ESP32
- * automatisch zur vorherigen Firmware zurueck.
+ * Processes chunked firmware uploads via WebServer. After a
+ * successful update and reboot, a 30-second timer runs.
+ * If confirmBoot() is called (system stable), the new
+ * partition is marked as valid. Otherwise the ESP32
+ * automatically boots back to the previous firmware.
  */
 
 #pragma once
@@ -18,59 +18,59 @@
 
 /**
  * @class OtaManager
- * @brief Firmware-Update Manager mit Rollback-Schutz.
+ * @brief Firmware update manager with rollback protection.
  */
 class OtaManager {
 public:
     /**
-     * @brief OTA initialisieren und ggf. Rollback-Timer starten.
+     * @brief Initialize OTA and start rollback timer if needed.
      *
-     * Wenn der ESP32 gerade von einer neuen Firmware gestartet ist
-     * (OTA pending validation), wird der 30s-Timer gestartet.
-     * @return true bei Erfolg.
+     * If the ESP32 has just booted from new firmware
+     * (OTA pending validation), the 30s timer is started.
+     * @return true on success.
      */
     bool begin();
 
     /**
-     * @brief Boot bestaetigen — neue Firmware als gueltig markieren.
+     * @brief Confirm boot — mark new firmware as valid.
      *
-     * Muss innerhalb von 30 Sekunden nach Boot aufgerufen werden,
-     * sonst erfolgt automatischer Rollback.
+     * Must be called within 30 seconds after boot,
+     * otherwise automatic rollback occurs.
      */
     void confirmBoot();
 
     /**
-     * @brief Firmware-Chunk verarbeiten (von WebServer Upload-Handler).
-     * @param data Chunk-Daten.
-     * @param len Laenge des Chunks.
-     * @param index Byte-Offset im Gesamtupload.
-     * @param total Gesamtgroesse des Uploads.
-     * @param isFinal true wenn dies der letzte Chunk ist.
-     * @return true bei Erfolg, false bei Fehler.
+     * @brief Process firmware chunk (from WebServer upload handler).
+     * @param data Chunk data.
+     * @param len Length of the chunk.
+     * @param index Byte offset in the total upload.
+     * @param total Total size of the upload.
+     * @param isFinal true if this is the last chunk.
+     * @return true on success, false on error.
      */
     bool handleChunk(uint8_t* data, size_t len, size_t index,
                      size_t total, bool isFinal);
 
-    /** @brief Ist gerade ein Update aktiv? */
+    /** @brief Is an update currently in progress? */
     bool isUpdateInProgress() const { return updateInProgress_; }
 
-    /** @brief Upload-Fortschritt (0.0 - 1.0). */
+    /** @brief Upload progress (0.0 - 1.0). */
     float getProgress() const;
 
-    /** @brief Letzter Fehlertext. */
+    /** @brief Last error text. */
     const char* getLastError() const { return errorMsg_; }
 
 private:
     /**
-     * @brief Rollback-Timer Callback.
-     * @param xTimer Timer-Handle.
+     * @brief Rollback timer callback.
+     * @param xTimer Timer handle.
      */
     static void rollbackCallback(TimerHandle_t xTimer);
 
-    bool updateInProgress_ = false;     ///< Update laeuft
-    size_t totalSize_ = 0;              ///< Gesamtgroesse des Uploads
-    size_t written_ = 0;                ///< Bereits geschriebene Bytes
-    char errorMsg_[64] = {};            ///< Letzter Fehlertext
-    TimerHandle_t rollbackTimer_ = nullptr;  ///< 30s Rollback-Timer
-    bool bootConfirmed_ = false;        ///< Boot wurde bestaetigt
+    bool updateInProgress_ = false;     ///< Update in progress
+    size_t totalSize_ = 0;              ///< Total upload size
+    size_t written_ = 0;                ///< Bytes written so far
+    char errorMsg_[64] = {};            ///< Last error text
+    TimerHandle_t rollbackTimer_ = nullptr;  ///< 30s rollback timer
+    bool bootConfirmed_ = false;        ///< Boot has been confirmed
 };

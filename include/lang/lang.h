@@ -1,9 +1,9 @@
 /**
  * @file lang.h
- * @brief Sprach-Auswahl zur Kompilierzeit.
+ * @brief Compile-time language selection.
  *
- * Die Sprache wird via Build-Flag in platformio.ini gesetzt:
- * -DLANG_DE fuer Deutsch, -DLANG_EN fuer Englisch.
+ * The language is set via build flag in platformio.ini:
+ * -DLANG_DE for German, -DLANG_EN for English.
  */
 
 #pragma once
@@ -13,6 +13,6 @@
 #elif defined(LANG_DE)
     #include "lang_de.h"
 #else
-    // Default: Deutsch
+    // Default: German
     #include "lang_de.h"
 #endif

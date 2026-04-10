@@ -1,6 +1,6 @@
 /**
  * @file SmartFilling.cpp
- * @brief Implementierung des adaptiven Fuell-Algorithmus.
+ * @brief Implementation of the adaptive filling algorithm.
  */
 
 #include "SmartFilling.h"
@@ -20,20 +20,20 @@ SmartFilling::SmartFilling(ConfigManager& config)
 void SmartFilling::recordDrip(float dripAmountG) {
     float targetWeight = config_.getTargetWeight();
 
-    // Sicherheits-Clamping
+    // Safety clamping
     dripAmountG = clampDrip(dripAmountG, targetWeight);
 
     if (!dripInitialized_) {
-        // Erster Drip-Wert: EMA direkt initialisieren
+        // First drip value: initialize EMA directly
         dripEma_ = dripAmountG;
         dripInitialized_ = true;
     } else {
-        // EMA-Update: alpha * neuer_wert + (1 - alpha) * alter_wert
+        // EMA update: alpha * new_value + (1 - alpha) * old_value
         dripEma_ = DEFAULT_DRIP_ALPHA * dripAmountG
                  + (1.0f - DEFAULT_DRIP_ALPHA) * dripEma_;
     }
 
-    // Ergebnis clampen
+    // Clamp result
     dripEma_ = clampDrip(dripEma_, targetWeight);
 
     log_i("SmartFilling: drip=%.1fg, ema=%.1fg, cutoff=%.1fg",
@@ -42,7 +42,7 @@ void SmartFilling::recordDrip(float dripAmountG) {
 
 float SmartFilling::getPredictedDripG() const {
     if (!dripInitialized_) {
-        // Initiale konservative Schaetzung: 5% des Zielgewichts
+        // Initial conservative estimate: 5% of target weight
         return config_.getTargetWeight() * DEFAULT_INITIAL_DRIP_PCT;
     }
     return dripEma_;
@@ -71,7 +71,7 @@ ConsistencyProfile SmartFilling::analyzeConsistency() const {
         return profile;
     }
 
-    // Flow-Rate aus den letzten verfuegbaren Samples berechnen
+    // Calculate flow rate from the last available samples
     int lastIdx = flowSampleCount_ - 1;
     float deltaWeight = flowSamples_[lastIdx].weightG - flowSamples_[0].weightG;
     float deltaTimeS = (flowSamples_[lastIdx].elapsedMs - flowSamples_[0].elapsedMs) / 1000.0f;
@@ -83,7 +83,7 @@ ConsistencyProfile SmartFilling::analyzeConsistency() const {
 
     profile.flowRateGPerSec = deltaWeight / deltaTimeS;
 
-    // Winkel-Optimierung auf Ziel-Fuellzeit
+    // Angle optimization for target fill time
     float targetWeight = config_.getTargetWeight();
     float desiredFlowRate = targetWeight / DEFAULT_TARGET_FILL_TIME_S;
 
@@ -93,7 +93,7 @@ ConsistencyProfile SmartFilling::analyzeConsistency() const {
 
         profile.recommendedFillAngle = static_cast<int>(currentAngle * angleScale);
 
-        // Clamping auf konfigurierte Grenzen
+        // Clamping to configured limits
         if (profile.recommendedFillAngle < config_.getFillAngleMin()) {
             profile.recommendedFillAngle = config_.getFillAngleMin();
         }
@@ -102,7 +102,7 @@ ConsistencyProfile SmartFilling::analyzeConsistency() const {
         }
     }
 
-    // Bei sehr fluessigem Honig: frueher auf Feinfuellung
+    // For very liquid honey: switch to fine filling earlier
     if (profile.flowRateGPerSec > 50.0f) {
         profile.recommendedFineThreshold = 0.80f;
     } else if (profile.flowRateGPerSec > 25.0f) {
@@ -115,17 +115,17 @@ ConsistencyProfile SmartFilling::analyzeConsistency() const {
 void SmartFilling::reset() {
     flowSampleCount_ = 0;
     currentFillAngle_ = 0;
-    // Drip-EMA wird NICHT zurueckgesetzt — lernt ueber Sessions hinweg
+    // Drip EMA is NOT reset — it learns across sessions
 }
 
 bool SmartFilling::shouldEmergencyFine(float filledPct, uint32_t elapsedMs,
                                         int readingCount) const {
-    // Regel 1: Nach der 3. Messung bereits >20% gefuellt
+    // Rule 1: Already >20% filled after the 3rd measurement
     if (readingCount >= 3 && filledPct > 0.20f) {
         return true;
     }
 
-    // Regel 2: Nach 1 Sekunde bereits >30% gefuellt
+    // Rule 2: Already >30% filled after 1 second
     if (elapsedMs >= 1000 && filledPct > 0.30f) {
         return true;
     }
@@ -136,7 +136,7 @@ bool SmartFilling::shouldEmergencyFine(float filledPct, uint32_t elapsedMs,
 int SmartFilling::suggestFillAngle(float targetTimeS) const {
     float flowRate = getCurrentFlowRate();
     if (flowRate < 0.5f) {
-        // Nicht genug Daten — vorsichtigen Start-Winkel verwenden
+        // Not enough data — use cautious start angle
         return DEFAULT_CAUTIOUS_START_ANGLE;
     }
 

@@ -1,10 +1,10 @@
 /**
  * @file Display.h
- * @brief SSD1309 128x64 OLED-Display Steuerung.
+ * @brief SSD1309 128x64 OLED display control.
  *
- * Zeigt die wichtigsten Informationen an: IP-Adresse, aktuelles Gewicht,
- * Betriebsmodus und Fehlermeldungen. Laeuft als DisplayTask auf Core 0
- * bei niedriger Prioritaet (4 Hz Update-Rate).
+ * Shows the most important information: IP address, current weight,
+ * operating mode and error messages. Runs as DisplayTask on Core 0
+ * at low priority (4 Hz update rate).
  */
 
 #pragma once
@@ -17,51 +17,51 @@
 
 /**
  * @class Display
- * @brief OLED-Display Verwaltung mit gecachten Anzeige-Daten.
+ * @brief OLED display management with cached display data.
  *
- * Alle set*()-Methoden aktualisieren nur den internen Cache.
- * Das tatsaechliche Zeichnen erfolgt in taskLoop() (4 Hz).
+ * All set*() methods only update the internal cache.
+ * The actual rendering happens in taskLoop() (4 Hz).
  */
 class Display {
 public:
     /**
-     * @brief Display initialisieren (I2C, U8g2).
-     * @return true bei Erfolg.
+     * @brief Initialize display (I2C, U8g2).
+     * @return true on success.
      */
     bool begin();
 
     /**
-     * @brief Hauptschleife fuer den DisplayTask (4 Hz).
+     * @brief Main loop for the DisplayTask (4 Hz).
      */
     void taskLoop();
 
-    /** @brief Aktuelles Gewicht setzen. */
+    /** @brief Set current weight. */
     void setWeight(float weightG);
 
-    /** @brief Betriebsmodus setzen. */
+    /** @brief Set operating mode. */
     void setMode(OperatingMode mode);
 
-    /** @brief IP-Adresse setzen. */
+    /** @brief Set IP address. */
     void setIP(const char* ip);
 
-    /** @brief Fehlermeldung setzen (leer = kein Fehler). */
+    /** @brief Set error message (empty = no error). */
     void setError(const char* msg);
 
-    /** @brief Fuellfortschritt setzen (0.0 - 1.0). */
+    /** @brief Set filling progress (0.0 - 1.0). */
     void setProgress(float pct);
 
-    /** @brief Glaszaehler setzen. */
+    /** @brief Set jar counter. */
     void setJarCount(uint32_t count);
 
-    /** @brief Fuellstatus setzen. */
+    /** @brief Set filling state. */
     void setFillingState(FillingState state);
 
 private:
-    /// U8g2-Instanz — muss im Konstruktor mit Pins initialisiert werden
+    /// U8g2 instance — must be initialized with pins in the constructor
     U8G2_SSD1309_128X64_NONAME0_F_HW_I2C u8g2_{U8G2_R0, U8X8_PIN_NONE,
                                                   PIN_I2C_SCL, PIN_I2C_SDA};
 
-    /// Gecachte Anzeige-Daten (von verschiedenen Tasks beschrieben)
+    /// Cached display data (written by different tasks)
     struct DisplayData {
         float weight;
         OperatingMode mode;
@@ -72,10 +72,10 @@ private:
         uint32_t jarCount;
     } data_;
 
-    mutable SemaphoreHandle_t mutex_;  ///< Mutex fuer thread-sicheren Zugriff
+    mutable SemaphoreHandle_t mutex_;  ///< Mutex for thread-safe access
 
     /**
-     * @brief Display-Inhalt zeichnen.
+     * @brief Draw the display contents.
      */
     void draw();
 };

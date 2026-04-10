@@ -1,6 +1,6 @@
 /**
  * @file LedController.cpp
- * @brief Implementierung der LED-Steuerung.
+ * @brief Implementation of the LED control.
  */
 
 #include "LedController.h"
@@ -34,10 +34,10 @@ void LedController::setRed(bool on) {
 void LedController::blinkRed(int count, int intervalMs) {
     if (!blinkTimer_) return;
 
-    // Laufendes Pattern stoppen
+    // Stop any running pattern
     xTimerStop(blinkTimer_, 0);
 
-    blinkRemaining_ = count * 2;  // An + Aus = 2 Schritte pro Blink
+    blinkRemaining_ = count * 2;  // On + Off = 2 steps per blink
     blinkState_ = false;
 
     xTimerChangePeriod(blinkTimer_, pdMS_TO_TICKS(intervalMs / 2), 0);

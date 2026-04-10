@@ -1,11 +1,11 @@
 /**
  * @file WifiManager.h
- * @brief WiFi-Verwaltung fuer AP- und Client-Modus.
+ * @brief WiFi management for AP and client mode.
  *
- * Verwaltet die WiFi-Verbindung basierend auf der Konfiguration
- * im ConfigManager. Bei Erstinbetriebnahme wird ein Access-Point
- * gestartet (SSID/PW aus config_defaults.h). Kein eigener Task —
- * nutzt das Arduino WiFi-Event-System.
+ * Manages the WiFi connection based on the configuration
+ * in ConfigManager. On first startup, an access point is
+ * launched (SSID/PW from config_defaults.h). No dedicated task —
+ * uses the Arduino WiFi event system.
  */
 
 #pragma once
@@ -20,44 +20,44 @@
 class WifiManager {
 public:
     /**
-     * @brief WiFi initialisieren basierend auf ConfigManager-Einstellungen.
-     * @param config Referenz auf ConfigManager.
-     * @return true bei erfolgreichem Start.
+     * @brief Initialize WiFi based on ConfigManager settings.
+     * @param config Reference to ConfigManager.
+     * @return true on successful start.
      */
     bool begin(ConfigManager& config);
 
-    /** @brief Ist WiFi verbunden (Client-Modus) oder AP aktiv? */
+    /** @brief Is WiFi connected (client mode) or AP active? */
     bool isConnected() const;
 
-    /** @brief Aktuelle IP-Adresse als String. */
+    /** @brief Current IP address as String. */
     String getIP() const;
 
-    /** @brief Aktuelle SSID. */
+    /** @brief Current SSID. */
     String getSSID() const;
 
-    /** @brief Laeuft im AP-Modus? */
+    /** @brief Running in AP mode? */
     bool isAPMode() const { return apMode_; }
 
     /**
-     * @brief IP-Adresse in char-Buffer schreiben (kein String-Allokation).
-     * @param buf Zielbuffer (mind. 16 Bytes).
-     * @param bufLen Laenge des Buffers.
+     * @brief Write IP address into char buffer (no String allocation).
+     * @param buf Destination buffer (at least 16 bytes).
+     * @param bufLen Length of the buffer.
      */
     void getIPStr(char* buf, size_t bufLen) const;
 
 private:
     bool apMode_ = true;        ///< true = AP, false = Client
-    bool connected_ = false;    ///< Verbindungsstatus
+    bool connected_ = false;    ///< Connection status
 
     /**
-     * @brief Access-Point starten.
-     * @param config Konfiguration.
+     * @brief Start access point.
+     * @param config Configuration.
      */
     void startAP(ConfigManager& config);
 
     /**
-     * @brief Als Client mit WLAN verbinden.
-     * @param config Konfiguration.
+     * @brief Connect as client to WiFi network.
+     * @param config Configuration.
      */
     void startClient(ConfigManager& config);
 };

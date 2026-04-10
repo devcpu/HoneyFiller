@@ -1,6 +1,6 @@
 /**
  * @file HoneyWebServer.cpp
- * @brief Implementierung des Async WebServers.
+ * @brief Implementation of the async web server.
  */
 
 #include "HoneyWebServer.h"
@@ -30,12 +30,12 @@ bool HoneyWebServer::begin() {
     setupWebSocket();
 
     server_.begin();
-    log_i("WebServer gestartet auf Port 80");
+    log_i("WebServer started on port 80");
     return true;
 }
 
 // ============================================================================
-// Statische Routen (eingebettete gzip-Assets)
+// Static routes (embedded gzip assets)
 // ============================================================================
 
 void HoneyWebServer::setupStaticRoutes() {
@@ -55,11 +55,11 @@ void HoneyWebServer::setupStaticRoutes() {
 }
 
 // ============================================================================
-// API-Routen
+// API routes
 // ============================================================================
 
 void HoneyWebServer::setupApiRoutes() {
-    // Konfiguration
+    // Configuration
     server_.on("/api/config", HTTP_GET,
         [this](AsyncWebServerRequest* req) { handleGetConfig(req); });
 
@@ -69,7 +69,7 @@ void HoneyWebServer::setupApiRoutes() {
         [this](AsyncWebServerRequest* req, uint8_t* data, size_t len,
                size_t, size_t) { handlePostConfig(req, data, len); });
 
-    // Kalibrierung
+    // Calibration
     server_.on("/api/calibrate/tare", HTTP_POST,
         [this](AsyncWebServerRequest* req) { handleCalibrateTare(req); });
 
@@ -82,14 +82,14 @@ void HoneyWebServer::setupApiRoutes() {
     server_.on("/api/calibrate/glass", HTTP_POST,
         [this](AsyncWebServerRequest* req) { handleCalibrateGlass(req); });
 
-    // Servo-Test
+    // Servo test
     server_.on("/api/servo/test", HTTP_POST,
         [this](AsyncWebServerRequest* req) { req->send(400); },
         nullptr,
         [this](AsyncWebServerRequest* req, uint8_t* data, size_t len,
                size_t, size_t) { handleServoTest(req, data, len); });
 
-    // Steuerung
+    // Control
     server_.on("/api/control/mode", HTTP_POST,
         [this](AsyncWebServerRequest* req) { req->send(400); },
         nullptr,
@@ -128,7 +128,7 @@ void HoneyWebServer::setupApiRoutes() {
             if (ota_.getLastError()[0] != '\0') {
                 sendError(req, 500, ota_.getLastError());
             } else {
-                sendOk(req, "Update erfolgreich, Neustart...");
+                sendOk(req, "Update successful, restarting...");
                 delay(1000);
                 ESP.restart();
             }
@@ -142,14 +142,14 @@ void HoneyWebServer::setupApiRoutes() {
 }
 
 // ============================================================================
-// API Handler Implementierungen
+// API handler implementations
 // ============================================================================
 
 void HoneyWebServer::handleGetConfig(AsyncWebServerRequest* request) {
     JsonDocument doc;
     const Config& cfg = config_.getConfig();
 
-    // Netzwerk
+    // Network
     doc["apMode"] = cfg.apMode;
     doc["ssid"] = cfg.ssid;
     doc["dhcp"] = cfg.dhcp;
@@ -179,13 +179,13 @@ void HoneyWebServer::handleGetConfig(AsyncWebServerRequest* request) {
     doc["fillAngleMin"] = cfg.fillAngleMin;
     doc["fineAngle"] = cfg.fineAngle;
 
-    // Abfuellung
+    // Filling
     doc["targetWeight"] = cfg.targetWeight;
     doc["emptyGlassWeight"] = cfg.emptyGlassWeight;
     doc["glassTolerance"] = cfg.glassTolerance;
     doc["fineThresholdPct"] = cfg.fineThresholdPct;
 
-    // Charge
+    // Batch
     doc["batchNumber"] = cfg.batchNumber;
     doc["fillDate"] = cfg.fillDate;
     doc["honeyType"] = cfg.honeyType;
@@ -200,11 +200,11 @@ void HoneyWebServer::handlePostConfig(AsyncWebServerRequest* request,
     JsonDocument doc;
     DeserializationError err = deserializeJson(doc, data, len);
     if (err) {
-        sendError(request, 400, "Ungültiges JSON");
+        sendError(request, 400, "Invalid JSON");
         return;
     }
 
-    // Nur vorhandene Felder aktualisieren
+    // Only update fields that are present
     if (doc["apMode"])         config_.setAPMode(doc["apMode"]);
     if (doc["ssid"])           config_.setSSID(doc["ssid"]);
     if (doc["password"])       config_.setPassword(doc["password"]);
@@ -245,29 +245,29 @@ void HoneyWebServer::handlePostConfig(AsyncWebServerRequest* request,
     if (doc["harvestDate"])    config_.setHarvestDate(doc["harvestDate"]);
     if (doc["bucketNumber"])   config_.setBucketNumber(doc["bucketNumber"]);
 
-    // Servo-Config neu laden
+    // Reload servo config
     servo_.reloadConfig();
 
-    sendOk(request, "Konfiguration gespeichert");
+    sendOk(request, "Configuration saved");
 }
 
 void HoneyWebServer::handleCalibrateTare(AsyncWebServerRequest* request) {
     scale_.tare();
-    sendOk(request, "Tara gestartet");
+    sendOk(request, "Tare started");
 }
 
 void HoneyWebServer::handleCalibrateWeight(AsyncWebServerRequest* request,
                                              uint8_t* data, size_t len) {
     JsonDocument doc;
     if (deserializeJson(doc, data, len) || !doc["weight"]) {
-        sendError(request, 400, "JSON mit 'weight' erwartet");
+        sendError(request, 400, "JSON with 'weight' expected");
         return;
     }
 
     float weight = doc["weight"];
     scale_.calibrate(weight);
     scale_.saveCalibration();
-    sendOk(request, "Kalibrierung gestartet");
+    sendOk(request, "Calibration started");
 }
 
 void HoneyWebServer::handleCalibrateGlass(AsyncWebServerRequest* request) {
@@ -276,7 +276,7 @@ void HoneyWebServer::handleCalibrateGlass(AsyncWebServerRequest* request) {
 
     JsonDocument doc;
     doc["weight"] = weight;
-    doc["message"] = "Leergewicht gespeichert";
+    doc["message"] = "Empty glass weight saved";
     sendJson(request, 200, doc);
 }
 
@@ -284,7 +284,7 @@ void HoneyWebServer::handleServoTest(AsyncWebServerRequest* request,
                                        uint8_t* data, size_t len) {
     JsonDocument doc;
     if (deserializeJson(doc, data, len) || !doc["angle"]) {
-        sendError(request, 400, "JSON mit 'angle' erwartet");
+        sendError(request, 400, "JSON with 'angle' expected");
         return;
     }
 
@@ -300,7 +300,7 @@ void HoneyWebServer::handleSetMode(AsyncWebServerRequest* request,
                                      uint8_t* data, size_t len) {
     JsonDocument doc;
     if (deserializeJson(doc, data, len) || !doc["mode"]) {
-        sendError(request, 400, "JSON mit 'mode' erwartet");
+        sendError(request, 400, "JSON with 'mode' expected");
         return;
     }
 
@@ -312,7 +312,7 @@ void HoneyWebServer::handleSetMode(AsyncWebServerRequest* request,
     } else if (strcmp(mode, "automatic") == 0) {
         filling_.setMode(OperatingMode::AUTOMATIC);
     } else {
-        sendError(request, 400, "Unbekannter Modus");
+        sendError(request, 400, "Unknown mode");
         return;
     }
 
@@ -322,7 +322,7 @@ void HoneyWebServer::handleSetMode(AsyncWebServerRequest* request,
 void HoneyWebServer::handleManualControl(AsyncWebServerRequest* request,
                                            const char* action) {
     if (safety_.isPanic()) {
-        sendError(request, 409, "Panic aktiv");
+        sendError(request, 409, "Panic active");
         return;
     }
 
@@ -346,7 +346,7 @@ void HoneyWebServer::handleGetSysInfo(AsyncWebServerRequest* request) {
 }
 
 void HoneyWebServer::handleRestart(AsyncWebServerRequest* request) {
-    sendOk(request, "Neustart in 2 Sekunden...");
+    sendOk(request, "Restarting in 2 seconds...");
     delay(2000);
     ESP.restart();
 }
@@ -355,7 +355,7 @@ void HoneyWebServer::handleExpertAdjust(AsyncWebServerRequest* request,
                                           uint8_t* data, size_t len) {
     JsonDocument doc;
     if (deserializeJson(doc, data, len)) {
-        sendError(request, 400, "Ungültiges JSON");
+        sendError(request, 400, "Invalid JSON");
         return;
     }
 
@@ -424,7 +424,7 @@ void HoneyWebServer::onWebSocketEvent(AsyncWebSocket* server,
 void HoneyWebServer::broadcastStatus() {
     if (ws_.count() == 0) return;
 
-    // Kompaktes JSON fuer minimale Bandbreite
+    // Compact JSON for minimal bandwidth
     float weight = scale_.getWeightGrams();
     float netWeight = filling_.getNetWeight();
     FillingState state = filling_.getState();
@@ -443,7 +443,7 @@ void HoneyWebServer::broadcastStatus() {
 }
 
 // ============================================================================
-// Hilfsmethoden
+// Helper methods
 // ============================================================================
 
 void HoneyWebServer::sendJson(AsyncWebServerRequest* request, int code,

@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pip show:*)",
+      "Bash(pio pkg:*)",
+      "Bash(pio boards:*)",
+      "Bash(pio platform:*)",
+      "Bash(~/.platformio/penv/bin/pio run:*)",
+      "Read(//home/janusz/.platformio/platforms/espressif32/**)",
+      "Read(//home/janusz/.platformio/**)",
+      "Bash(python3 /home/janusz/.platformio/packages/tool-esptoolpy/esptool.py version)",
+      "Bash(/home/janusz/.platformio/packages/tool-esptoolpy/esptool.py --version)"
+    ]
+  }
+}

@@ -1,12 +1,12 @@
 /**
  * @file TouchInput.h
- * @brief Kapazitive Touch-Sensor Eingabe mit Debouncing.
+ * @brief Capacitive touch sensor input with debouncing.
  *
- * Liest die 4 Touch-Sensoren des ESP32 (Panic, Open, Close, Mode),
- * entprellt die Signale und stellt erkannte Events ueber eine
- * FreeRTOS-Queue bereit. Der Panic-Touch-Sensor wird hier nur als
- * normales Event gemeldet — die eigentliche Panic-ISR wird vom
- * SafetyManager separat registriert.
+ * Reads the 4 ESP32 touch sensors (Panic, Open, Close, Mode),
+ * debounces the signals and provides detected events via a
+ * FreeRTOS queue. The Panic touch sensor is only reported as a
+ * normal event here — the actual Panic ISR is registered
+ * separately by the SafetyManager.
  */
 
 #pragma once
@@ -16,50 +16,50 @@
 #include <cstdint>
 
 /**
- * @brief Touch-Events die von Consumern verarbeitet werden.
+ * @brief Touch events processed by consumers.
  */
 enum class TouchEvent : uint8_t {
-    NONE,               ///< Kein Event
-    PANIC_PRESSED,      ///< Panic-Taste gedrueckt
-    OPEN_PRESSED,       ///< Oeffnen-Taste gedrueckt
-    CLOSE_PRESSED,      ///< Schliessen-Taste gedrueckt
-    MODE_PRESSED        ///< Modus-Taste gedrueckt
+    NONE,               ///< No event
+    PANIC_PRESSED,      ///< Panic button pressed
+    OPEN_PRESSED,       ///< Open button pressed
+    CLOSE_PRESSED,      ///< Close button pressed
+    MODE_PRESSED        ///< Mode button pressed
 };
 
 /**
  * @class TouchInput
- * @brief Touch-Sensor-Handler mit Debouncing und Event-Queue.
+ * @brief Touch sensor handler with debouncing and event queue.
  *
- * Laeuft als InputTask auf Core 0 bei 20 Hz. Consumer (FillingTask)
- * lesen Events ueber getEventQueue().
+ * Runs as InputTask on Core 0 at 20 Hz. Consumers (FillingTask)
+ * read events via getEventQueue().
  */
 class TouchInput {
 public:
     /**
-     * @brief Touch-Pins initialisieren und Event-Queue erstellen.
-     * @return true bei Erfolg.
+     * @brief Initialize touch pins and create event queue.
+     * @return true on success.
      */
     bool begin();
 
     /**
-     * @brief Hauptschleife fuer den InputTask. Pollt und entprellt bei 20 Hz.
+     * @brief Main loop for the InputTask. Polls and debounces at 20 Hz.
      */
     void taskLoop();
 
     /**
-     * @brief Event-Queue fuer Consumer.
-     * @return Handle der FreeRTOS-Queue (TouchEvent Items).
+     * @brief Event queue for consumers.
+     * @return Handle of the FreeRTOS queue (TouchEvent items).
      */
     QueueHandle_t getEventQueue() const { return eventQueue_; }
 
 private:
-    /// Anzahl der Touch-Sensoren
+    /// Number of touch sensors
     static constexpr int NUM_SENSORS = 4;
 
-    /// Touch-Pin Zuordnung (Index 0=Panic, 1=Open, 2=Close, 3=Mode)
+    /// Touch pin assignment (index 0=Panic, 1=Open, 2=Close, 3=Mode)
     uint8_t pins_[NUM_SENSORS];
 
-    /// Korrespondierende Events
+    /// Corresponding events
     static constexpr TouchEvent events_[NUM_SENSORS] = {
         TouchEvent::PANIC_PRESSED,
         TouchEvent::OPEN_PRESSED,
@@ -67,15 +67,15 @@ private:
         TouchEvent::MODE_PRESSED
     };
 
-    /// Letzter Zeitpunkt einer erkannten Beruehrung pro Sensor
+    /// Last time a touch was detected per sensor
     uint32_t lastTouchTime_[NUM_SENSORS] = {};
 
-    /// Letzter bekannter Zustand pro Sensor (fuer Flanken-Erkennung)
+    /// Last known state per sensor (for edge detection)
     bool lastState_[NUM_SENSORS] = {};
 
-    /// Touch-Schwellwert (je niedriger der gelesene Wert, desto staerkere Beruehrung)
+    /// Touch threshold (the lower the read value, the stronger the touch)
     uint16_t threshold_;
 
-    /// Event-Queue
+    /// Event queue
     QueueHandle_t eventQueue_ = nullptr;
 };

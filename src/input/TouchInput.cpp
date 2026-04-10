@@ -1,6 +1,6 @@
 /**
  * @file TouchInput.cpp
- * @brief Implementierung der Touch-Sensor Eingabe.
+ * @brief Implementation of the touch sensor input.
  */
 
 #include "TouchInput.h"
@@ -23,7 +23,7 @@ bool TouchInput::begin() {
 
     eventQueue_ = xQueueCreate(16, sizeof(TouchEvent));
     if (!eventQueue_) {
-        log_e("TouchInput: Queue-Erstellung fehlgeschlagen");
+        log_e("TouchInput: Queue creation failed");
         return false;
     }
 
@@ -39,9 +39,9 @@ void TouchInput::taskLoop() {
         uint16_t value = touchRead(pins_[i]);
         bool touched = (value < threshold_);
 
-        // Steigende Flanke erkennen (nicht gedrueckt -> gedrueckt)
+        // Detect rising edge (not pressed -> pressed)
         if (touched && !lastState_[i]) {
-            // Debounce: nur wenn genug Zeit seit letztem Event
+            // Debounce: only if enough time since last event
             if ((now - lastTouchTime_[i]) >= DEFAULT_TOUCH_DEBOUNCE_MS) {
                 lastTouchTime_[i] = now;
                 TouchEvent evt = events_[i];

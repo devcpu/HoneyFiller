@@ -1,16 +1,16 @@
 /**
  * @file FillingStateMachine.h
- * @brief Kern-State-Machine fuer den Fuellvorgang.
+ * @brief Core state machine for the filling process.
  *
- * Orchestriert Waage, Servo, SmartFilling und Safety zu einem
- * vollstaendigen Fuellzyklus. Unterstuetzt manuellen und automatischen
- * Modus. Laeuft als FillingTask auf Core 1 bei 50 Hz.
+ * Orchestrates scale, servo, SmartFilling, and safety into a
+ * complete filling cycle. Supports manual and automatic modes.
+ * Runs as FillingTask on Core 1 at 50 Hz.
  *
- * State-Flow:
+ * State flow:
  * IDLE -> GLASS_DETECTED -> TARING -> FILLING_MAIN -> FILLING_FINE
  *      -> CLOSING -> COOLDOWN -> COMPLETE -> GLASS_REMOVED -> IDLE
  *
- * Von jedem State aus kann PANIC erreicht werden.
+ * PANIC can be reached from any state.
  */
 
 #pragma once
@@ -30,96 +30,96 @@
 
 /**
  * @class FillingStateMachine
- * @brief Fuell-State-Machine mit adaptivem Cutoff-Learning.
+ * @brief Filling state machine with adaptive cutoff learning.
  *
- * Verwendung:
+ * Usage:
  * @code
  *   FillingStateMachine fsm(scale, servo, smart, safety, config, leds, buzzer);
  *   fsm.begin();
  *   // In FillingTask:
  *   fsm.taskLoop();
- *   // Modus setzen:
+ *   // Set mode:
  *   fsm.setMode(OperatingMode::AUTOMATIC);
  * @endcode
  */
 class FillingStateMachine {
 public:
     /**
-     * @brief Konstruktor.
-     * @param scale Referenz auf Waage.
-     * @param servo Referenz auf Servo.
-     * @param smart Referenz auf SmartFilling-Algorithmus.
-     * @param safety Referenz auf SafetyManager.
-     * @param config Referenz auf ConfigManager.
-     * @param leds Referenz auf LedController.
-     * @param buzzer Referenz auf BuzzerController.
+     * @brief Constructor.
+     * @param scale Reference to the scale.
+     * @param servo Reference to the servo.
+     * @param smart Reference to the SmartFilling algorithm.
+     * @param safety Reference to the SafetyManager.
+     * @param config Reference to the ConfigManager.
+     * @param leds Reference to the LedController.
+     * @param buzzer Reference to the BuzzerController.
      */
     FillingStateMachine(Scale& scale, ValveServo& servo, SmartFilling& smart,
                         SafetyManager& safety, ConfigManager& config,
                         LedController& leds, BuzzerController& buzzer);
 
     /**
-     * @brief Initialisierung (Queue erstellen, Zustand setzen).
-     * @return true bei Erfolg.
+     * @brief Initialization (create queue, set initial state).
+     * @return true on success.
      */
     bool begin();
 
     /**
-     * @brief Hauptschleife fuer den FillingTask (50 Hz).
+     * @brief Main loop for the FillingTask (50 Hz).
      */
     void taskLoop();
 
     /**
-     * @brief Aktueller Zustand.
+     * @brief Current state.
      * @return FillingState.
      */
     FillingState getState() const;
 
     /**
-     * @brief Aktueller Betriebsmodus.
+     * @brief Current operating mode.
      * @return OperatingMode.
      */
     OperatingMode getMode() const { return mode_; }
 
     /**
-     * @brief Betriebsmodus setzen.
-     * @param mode Neuer Modus (STOPPED, MANUAL, AUTOMATIC).
+     * @brief Set operating mode.
+     * @param mode New mode (STOPPED, MANUAL, AUTOMATIC).
      */
     void setMode(OperatingMode mode);
 
-    // --- Manuelle Steuerung ---
+    // --- Manual control ---
 
-    /** @brief Ventil oeffnen (Hauptfuellung) im manuellen Modus. */
+    /** @brief Open valve (main filling) in manual mode. */
     void manualOpen();
 
-    /** @brief Ventil auf Feinfuellung im manuellen Modus. */
+    /** @brief Switch valve to fine filling in manual mode. */
     void manualFine();
 
-    /** @brief Ventil schliessen im manuellen Modus. */
+    /** @brief Close valve in manual mode. */
     void manualClose();
 
-    /** @brief Aktuelles Glas manuell "buchen" (in ResultQueue einstellen). */
+    /** @brief Manually "book" the current jar (enqueue into ResultQueue). */
     void manualBook();
 
-    // --- Status-Abfragen ---
+    // --- Status queries ---
 
-    /** @brief Anzahl erfolgreich gefuellter Glaeser. */
+    /** @brief Number of successfully filled jars. */
     uint32_t getJarCount() const { return jarCount_; }
 
-    /** @brief Letztes Fuell-Ergebnis. */
+    /** @brief Last filling result. */
     const FillingResult& getLastResult() const { return lastResult_; }
 
-    /** @brief Queue fuer abgeschlossene Fuellungen (Consumer: CommsTask). */
+    /** @brief Queue for completed fillings (consumer: CommsTask). */
     QueueHandle_t getResultQueue() const { return resultQueue_; }
 
-    /** @brief Aktueller Fuellfortschritt (0.0 - 1.0). */
+    /** @brief Current filling progress (0.0 - 1.0). */
     float getProgress() const;
 
-    /** @brief Aktuelles Netto-Gewicht (Honig ohne Glas). */
+    /** @brief Current net weight (honey without jar). */
     float getNetWeight() const;
 
 private:
-    // --- State-Handler ---
+    // --- State handlers ---
     void processIdle();
     void processGlassDetected();
     void processTaring();
@@ -132,23 +132,23 @@ private:
     void processPanic();
 
     /**
-     * @brief State-Wechsel mit Logging.
-     * @param newState Neuer Zustand.
+     * @brief State transition with logging.
+     * @param newState New state.
      */
     void transitionTo(FillingState newState);
 
     /**
-     * @brief Pruefen ob ein Glas auf der Waage steht.
-     * @return true wenn Gewicht im Leerglasbereich.
+     * @brief Check whether a jar is present on the scale.
+     * @return true if weight is within the empty jar range.
      */
     bool isGlassPresent() const;
 
     /**
-     * @brief FillingResult zusammenbauen und in Queue einstellen.
+     * @brief Assemble FillingResult and enqueue it.
      */
     void publishResult();
 
-    // --- Referenzen auf Module ---
+    // --- Module references ---
     Scale& scale_;
     ValveServo& servo_;
     SmartFilling& smart_;
@@ -157,25 +157,25 @@ private:
     LedController& leds_;
     BuzzerController& buzzer_;
 
-    // --- Zustand ---
+    // --- State ---
     volatile FillingState state_;
     OperatingMode mode_;
-    uint32_t stateEntryMs_;         ///< Zeitpunkt des letzten State-Wechsels
-    uint32_t fillStartMs_;          ///< Zeitpunkt Beginn Hauptfuellung
+    uint32_t stateEntryMs_;         ///< Timestamp of the last state transition
+    uint32_t fillStartMs_;          ///< Timestamp of main filling start
 
-    // --- Fuell-Daten ---
-    float weightAtClose_;           ///< Gewicht beim Ventil-Schliessen
-    float cutoffWeight_;            ///< Berechnetes Cutoff-Gewicht
-    int currentFillAngle_;          ///< Aktueller Fuellwinkel
-    int flowReadingCount_;          ///< Anzahl Flow-Messungen seit Ventil-Oeffnung
-    uint32_t lastAngleIncreaseMs_;  ///< Letzter Zeitpunkt Winkel-Erhoehung (cautious start)
+    // --- Filling data ---
+    float weightAtClose_;           ///< Weight at valve closure
+    float cutoffWeight_;            ///< Calculated cutoff weight
+    int currentFillAngle_;          ///< Current fill angle
+    int flowReadingCount_;          ///< Number of flow readings since valve opening
+    uint32_t lastAngleIncreaseMs_;  ///< Last timestamp of angle increase (cautious start)
 
-    // --- Ergebnisse ---
+    // --- Results ---
     uint32_t jarCount_;
     FillingResult lastResult_;
     QueueHandle_t resultQueue_;
 
-    // --- Manuelle Kommandos (atomare Flags) ---
+    // --- Manual commands (atomic flags) ---
     volatile bool cmdOpen_;
     volatile bool cmdFine_;
     volatile bool cmdClose_;
