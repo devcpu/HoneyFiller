@@ -30,6 +30,12 @@ bool HoneyWebServer::begin() {
     setupApiRoutes();
     setupWebSocket();
 
+    // Catch-all for unmatched requests — helps debug routing issues
+    server_.onNotFound([](AsyncWebServerRequest* request) {
+        log_w("404: %s %s", request->methodToString(), request->url().c_str());
+        request->send(404, "text/plain", "Not found");
+    });
+
     server_.begin();
     log_i("WebServer started on port 80");
     return true;
@@ -385,8 +391,10 @@ void HoneyWebServer::handleExpertAdjust(AsyncWebServerRequest* request,
 }
 
 void HoneyWebServer::handleWifiStartScan(AsyncWebServerRequest* request) {
+    log_i("WiFi scan requested from %s", request->client()->remoteIP().toString().c_str());
     wifi_.startScan();
     sendOk(request, "Scan started");
+    log_i("WiFi scan response sent");
 }
 
 void HoneyWebServer::handleWifiScanResults(AsyncWebServerRequest* request) {
