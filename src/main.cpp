@@ -237,6 +237,11 @@ static void serialTask(void* p) {
     (void)p;
     uint32_t lastPrint = 0;
 
+    // Flush serial RX buffer — boot garbage can contain random chars
+    // that would trigger commands (e.g. 'p' = panic)
+    vTaskDelay(pdMS_TO_TICKS(500));
+    while (Serial.available()) Serial.read();
+
     for (;;) {
         // Print status periodically (every 2s — reduced because WebUI is now primary)
         uint32_t now = millis();
@@ -263,8 +268,7 @@ static void serialTask(void* p) {
                 case 'o': filling.manualOpen(); break;
                 case 'f': filling.manualFine(); break;
                 case 'x': filling.manualClose(); break;
-                case 'p': safety.triggerPanic(PanicReason::SYSTEM_ERROR); break;
-                case 'r': safety.clearPanic(); break;
+                case 'r': safety.clearPanic(); Serial.println("Panic cleared"); break;
                 case 'm': {
                     OperatingMode cur = filling.getMode();
                     OperatingMode next = (cur == OperatingMode::STOPPED) ? OperatingMode::MANUAL
@@ -280,7 +284,7 @@ static void serialTask(void* p) {
                     break;
                 case '\n': case '\r': break;
                 default:
-                    Serial.println("t=Tare c<g>=Cal o=Open f=Fine x=Close m=Mode p=Panic r=Reset i=Info");
+                    Serial.println("t=Tare c<g>=Cal o=Open f=Fine x=Close m=Mode r=ResetPanic i=Info");
                     break;
             }
         }
