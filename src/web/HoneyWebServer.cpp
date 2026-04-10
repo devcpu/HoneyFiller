@@ -67,70 +67,112 @@ void HoneyWebServer::setupStaticRoutes() {
 // ============================================================================
 
 void HoneyWebServer::setupApiRoutes() {
-    // Configuration
+    // --- GET routes (simple request handlers) ---
     server_.on("/api/config", HTTP_GET,
-        [this](AsyncWebServerRequest* req) { handleGetConfig(req); });
+        [this](AsyncWebServerRequest* req) {
+            log_i("GET /api/config");
+            handleGetConfig(req);
+        });
 
-    server_.on("/api/config", HTTP_POST,
-        [](AsyncWebServerRequest*) { /* response sent by body handler */ },
-        nullptr,
-        [this](AsyncWebServerRequest* req, uint8_t* data, size_t len,
-               size_t, size_t) { handlePostConfig(req, data, len); });
+    server_.on("/api/sysinfo", HTTP_GET,
+        [this](AsyncWebServerRequest* req) {
+            log_i("GET /api/sysinfo");
+            handleGetSysInfo(req);
+        });
 
-    // Calibration
+    server_.on("/api/wifi/results", HTTP_GET,
+        [this](AsyncWebServerRequest* req) { handleWifiScanResults(req); });
+
+    // --- POST routes without body (simple request handlers) ---
     server_.on("/api/calibrate/tare", HTTP_POST,
-        [this](AsyncWebServerRequest* req) { handleCalibrateTare(req); });
-
-    server_.on("/api/calibrate/weight", HTTP_POST,
-        [](AsyncWebServerRequest*) { /* response sent by body handler */ },
-        nullptr,
-        [this](AsyncWebServerRequest* req, uint8_t* data, size_t len,
-               size_t, size_t) { handleCalibrateWeight(req, data, len); });
+        [this](AsyncWebServerRequest* req) {
+            log_i("POST /api/calibrate/tare");
+            handleCalibrateTare(req);
+        });
 
     server_.on("/api/calibrate/glass", HTTP_POST,
-        [this](AsyncWebServerRequest* req) { handleCalibrateGlass(req); });
-
-    // Servo test
-    server_.on("/api/servo/test", HTTP_POST,
-        [](AsyncWebServerRequest*) { /* response sent by body handler */ },
-        nullptr,
-        [this](AsyncWebServerRequest* req, uint8_t* data, size_t len,
-               size_t, size_t) { handleServoTest(req, data, len); });
-
-    // Control
-    server_.on("/api/control/mode", HTTP_POST,
-        [](AsyncWebServerRequest*) { /* response sent by body handler */ },
-        nullptr,
-        [this](AsyncWebServerRequest* req, uint8_t* data, size_t len,
-               size_t, size_t) { handleSetMode(req, data, len); });
+        [this](AsyncWebServerRequest* req) {
+            log_i("POST /api/calibrate/glass");
+            handleCalibrateGlass(req);
+        });
 
     server_.on("/api/control/open", HTTP_POST,
-        [this](AsyncWebServerRequest* req) { handleManualControl(req, "open"); });
+        [this](AsyncWebServerRequest* req) {
+            log_i("POST /api/control/open");
+            handleManualControl(req, "open");
+        });
 
     server_.on("/api/control/fine", HTTP_POST,
-        [this](AsyncWebServerRequest* req) { handleManualControl(req, "fine"); });
+        [this](AsyncWebServerRequest* req) {
+            log_i("POST /api/control/fine");
+            handleManualControl(req, "fine");
+        });
 
     server_.on("/api/control/close", HTTP_POST,
-        [this](AsyncWebServerRequest* req) { handleManualControl(req, "close"); });
+        [this](AsyncWebServerRequest* req) {
+            log_i("POST /api/control/close");
+            handleManualControl(req, "close");
+        });
 
     server_.on("/api/control/book", HTTP_POST,
-        [this](AsyncWebServerRequest* req) { handleManualControl(req, "book"); });
-
-    // Expert
-    server_.on("/api/expert/adjust", HTTP_POST,
-        [](AsyncWebServerRequest*) { /* response sent by body handler */ },
-        nullptr,
-        [this](AsyncWebServerRequest* req, uint8_t* data, size_t len,
-               size_t, size_t) { handleExpertAdjust(req, data, len); });
-
-    // System
-    server_.on("/api/sysinfo", HTTP_GET,
-        [this](AsyncWebServerRequest* req) { handleGetSysInfo(req); });
+        [this](AsyncWebServerRequest* req) {
+            log_i("POST /api/control/book");
+            handleManualControl(req, "book");
+        });
 
     server_.on("/api/restart", HTTP_POST,
-        [this](AsyncWebServerRequest* req) { handleRestart(req); });
+        [this](AsyncWebServerRequest* req) {
+            log_i("POST /api/restart");
+            handleRestart(req);
+        });
 
-    // OTA Upload
+    server_.on("/api/wifi/scan", HTTP_POST,
+        [this](AsyncWebServerRequest* req) {
+            log_i("POST /api/wifi/scan from %s",
+                  req->client()->remoteIP().toString().c_str());
+            handleWifiStartScan(req);
+        });
+
+    // --- POST routes WITH JSON body (AsyncCallbackJsonWebHandler) ---
+    // These use the proper ESPAsyncWebServer JSON handler that
+    // collects the body, parses JSON, and delivers it in one callback.
+
+    auto* cfgHandler = new AsyncCallbackJsonWebHandler("/api/config",
+        [this](AsyncWebServerRequest* req, JsonVariant& json) {
+            log_i("POST /api/config (JSON body received)");
+            handlePostConfig(req, json);
+        });
+    server_.addHandler(cfgHandler);
+
+    auto* calWeightHandler = new AsyncCallbackJsonWebHandler("/api/calibrate/weight",
+        [this](AsyncWebServerRequest* req, JsonVariant& json) {
+            log_i("POST /api/calibrate/weight");
+            handleCalibrateWeight(req, json);
+        });
+    server_.addHandler(calWeightHandler);
+
+    auto* servoHandler = new AsyncCallbackJsonWebHandler("/api/servo/test",
+        [this](AsyncWebServerRequest* req, JsonVariant& json) {
+            log_i("POST /api/servo/test");
+            handleServoTest(req, json);
+        });
+    server_.addHandler(servoHandler);
+
+    auto* modeHandler = new AsyncCallbackJsonWebHandler("/api/control/mode",
+        [this](AsyncWebServerRequest* req, JsonVariant& json) {
+            log_i("POST /api/control/mode");
+            handleSetMode(req, json);
+        });
+    server_.addHandler(modeHandler);
+
+    auto* expertHandler = new AsyncCallbackJsonWebHandler("/api/expert/adjust",
+        [this](AsyncWebServerRequest* req, JsonVariant& json) {
+            log_i("POST /api/expert/adjust");
+            handleExpertAdjust(req, json);
+        });
+    server_.addHandler(expertHandler);
+
+    // OTA Upload (multipart, not JSON — keeps the old pattern)
     server_.on("/api/update", HTTP_POST,
         [this](AsyncWebServerRequest* req) {
             if (ota_.getLastError()[0] != '\0') {
@@ -145,13 +187,6 @@ void HoneyWebServer::setupApiRoutes() {
                size_t index, uint8_t* data, size_t len, bool final) {
             handleOtaUpload(req, filename, index, data, len, final);
         });
-
-    // WiFi scan (two-step: start + poll results)
-    server_.on("/api/wifi/scan", HTTP_POST,
-        [this](AsyncWebServerRequest* req) { handleWifiStartScan(req); });
-
-    server_.on("/api/wifi/results", HTTP_GET,
-        [this](AsyncWebServerRequest* req) { handleWifiScanResults(req); });
 
     log_i("API routes registered");
 }
@@ -211,17 +246,10 @@ void HoneyWebServer::handleGetConfig(AsyncWebServerRequest* request) {
 }
 
 void HoneyWebServer::handlePostConfig(AsyncWebServerRequest* request,
-                                        uint8_t* data, size_t len) {
-    JsonDocument doc;
-    DeserializationError err = deserializeJson(doc, data, len);
-    if (err) {
-        sendError(request, 400, "Invalid JSON");
-        return;
-    }
+                                        JsonVariant& json) {
+    JsonObject doc = json.as<JsonObject>();
 
-    // Update all fields present in the JSON.
-    // Note: Use !isNull() for booleans and numbers — doc["key"] is falsy
-    // for false/0 values, which would silently skip the update.
+    // Use !isNull() for all fields — doc["key"] is falsy for false/0 values
     if (!doc["apMode"].isNull())         config_.setAPMode(doc["apMode"]);
     if (!doc["ssid"].isNull())           config_.setSSID(doc["ssid"]);
     if (!doc["password"].isNull())       config_.setPassword(doc["password"]);
@@ -275,9 +303,9 @@ void HoneyWebServer::handleCalibrateTare(AsyncWebServerRequest* request) {
 }
 
 void HoneyWebServer::handleCalibrateWeight(AsyncWebServerRequest* request,
-                                             uint8_t* data, size_t len) {
-    JsonDocument doc;
-    if (deserializeJson(doc, data, len) || !doc["weight"]) {
+                                             JsonVariant& json) {
+    JsonObject doc = json.as<JsonObject>();
+    if (doc["weight"].isNull()) {
         sendError(request, 400, "JSON with 'weight' expected");
         return;
     }
@@ -299,9 +327,9 @@ void HoneyWebServer::handleCalibrateGlass(AsyncWebServerRequest* request) {
 }
 
 void HoneyWebServer::handleServoTest(AsyncWebServerRequest* request,
-                                       uint8_t* data, size_t len) {
-    JsonDocument doc;
-    if (deserializeJson(doc, data, len) || !doc["angle"]) {
+                                       JsonVariant& json) {
+    JsonObject doc = json.as<JsonObject>();
+    if (doc["angle"].isNull()) {
         sendError(request, 400, "JSON with 'angle' expected");
         return;
     }
@@ -315,9 +343,9 @@ void HoneyWebServer::handleServoTest(AsyncWebServerRequest* request,
 }
 
 void HoneyWebServer::handleSetMode(AsyncWebServerRequest* request,
-                                     uint8_t* data, size_t len) {
-    JsonDocument doc;
-    if (deserializeJson(doc, data, len) || !doc["mode"]) {
+                                     JsonVariant& json) {
+    JsonObject doc = json.as<JsonObject>();
+    if (doc["mode"].isNull()) {
         sendError(request, 400, "JSON with 'mode' expected");
         return;
     }
@@ -370,20 +398,16 @@ void HoneyWebServer::handleRestart(AsyncWebServerRequest* request) {
 }
 
 void HoneyWebServer::handleExpertAdjust(AsyncWebServerRequest* request,
-                                          uint8_t* data, size_t len) {
-    JsonDocument doc;
-    if (deserializeJson(doc, data, len)) {
-        sendError(request, 400, "Invalid JSON");
-        return;
-    }
+                                          JsonVariant& json) {
+    JsonObject doc = json.as<JsonObject>();
 
-    if (doc["fillAngleDelta"]) {
+    if (!doc["fillAngleDelta"].isNull()) {
         int delta = doc["fillAngleDelta"];
         int current = config_.getFillAngleMax();
         config_.setFillAngleMax(current + delta);
         servo_.reloadConfig();
     }
-    if (doc["fineAngleDelta"]) {
+    if (!doc["fineAngleDelta"].isNull()) {
         int delta = doc["fineAngleDelta"];
         int current = config_.getFineAngle();
         config_.setFineAngle(current + delta);

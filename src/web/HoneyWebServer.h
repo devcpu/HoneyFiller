@@ -10,6 +10,7 @@
 #pragma once
 
 #include <ESPAsyncWebServer.h>
+#include <AsyncJson.h>
 #include <ArduinoJson.h>
 
 #include "config/ConfigManager.h"
@@ -55,21 +56,16 @@ private:
 
     // --- REST API handlers ---
     void handleGetConfig(AsyncWebServerRequest* request);
-    void handlePostConfig(AsyncWebServerRequest* request,
-                          uint8_t* data, size_t len);
+    void handlePostConfig(AsyncWebServerRequest* request, JsonVariant& json);
     void handleCalibrateTare(AsyncWebServerRequest* request);
-    void handleCalibrateWeight(AsyncWebServerRequest* request,
-                               uint8_t* data, size_t len);
+    void handleCalibrateWeight(AsyncWebServerRequest* request, JsonVariant& json);
     void handleCalibrateGlass(AsyncWebServerRequest* request);
-    void handleServoTest(AsyncWebServerRequest* request,
-                         uint8_t* data, size_t len);
-    void handleSetMode(AsyncWebServerRequest* request,
-                       uint8_t* data, size_t len);
+    void handleServoTest(AsyncWebServerRequest* request, JsonVariant& json);
+    void handleSetMode(AsyncWebServerRequest* request, JsonVariant& json);
     void handleManualControl(AsyncWebServerRequest* request, const char* action);
     void handleGetSysInfo(AsyncWebServerRequest* request);
     void handleRestart(AsyncWebServerRequest* request);
-    void handleExpertAdjust(AsyncWebServerRequest* request,
-                            uint8_t* data, size_t len);
+    void handleExpertAdjust(AsyncWebServerRequest* request, JsonVariant& json);
     void handleWifiStartScan(AsyncWebServerRequest* request);
     void handleWifiScanResults(AsyncWebServerRequest* request);
 
