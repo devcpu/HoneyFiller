@@ -45,9 +45,46 @@ public:
      */
     void getIPStr(char* buf, size_t bufLen) const;
 
+    /**
+     * @brief Scan for available WiFi networks.
+     *
+     * Triggers an asynchronous WiFi scan. Results are available
+     * via getScanResultCount() and getScanResult() after completion.
+     * @return Number of networks found, or -1 on error.
+     */
+    int scanNetworks();
+
+    /**
+     * @brief Number of networks from last scan.
+     * @return Network count.
+     */
+    int getScanResultCount() const { return scanCount_; }
+
+    /**
+     * @brief Get scan result for a specific network.
+     * @param index Network index (0 to getScanResultCount()-1).
+     * @param ssid Output: SSID (max 33 bytes).
+     * @param rssi Output: Signal strength in dBm.
+     * @param encType Output: Encryption type.
+     */
+    void getScanResult(int index, char* ssid, int& rssi, uint8_t& encType) const;
+
+    /**
+     * @brief Parse a WiFi QR code string (WIFI:T:WPA;S:ssid;P:pass;;).
+     * @param qrString The QR code content string.
+     * @param ssid Output: Parsed SSID.
+     * @param ssidLen SSID buffer length.
+     * @param password Output: Parsed password.
+     * @param passLen Password buffer length.
+     * @return true if parsing was successful.
+     */
+    static bool parseWifiQR(const char* qrString, char* ssid, size_t ssidLen,
+                             char* password, size_t passLen);
+
 private:
     bool apMode_ = true;        ///< true = AP, false = Client
     bool connected_ = false;    ///< Connection status
+    int scanCount_ = 0;         ///< Number of networks from last scan
 
     /**
      * @brief Start access point.

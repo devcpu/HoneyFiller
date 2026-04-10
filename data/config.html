@@ -25,9 +25,36 @@
     <input type="checkbox" id="apMode" checked>
     <label for="apMode" style="margin:0">Access-Point Modus</label>
   </div>
-  <div class="form-row"><label>SSID</label><input id="ssid" maxlength="32"></div>
+
+  <!-- AP mode: show QR code for connecting -->
+  <div id="ap-qr-section" class="section">
+    <p style="font-size:.85em;color:#666;margin:6px 0">QR-Code scannen um sich mit diesem Gerät zu verbinden:</p>
+    <div id="ap-qr" style="text-align:center;margin:8px 0"></div>
+  </div>
+
+  <div class="form-row"><label>SSID</label>
+    <div style="display:flex;gap:6px">
+      <input id="ssid" maxlength="32" style="flex:1">
+      <button type="button" class="btn btn-secondary" id="btn-scan" onclick="scanWifi()" style="min-width:auto;padding:8px 12px">🔍 Suchen</button>
+    </div>
+  </div>
   <div class="form-row"><label>Passwort</label><input id="password" type="password" maxlength="63"></div>
+
+  <!-- WiFi scan results -->
+  <div id="scan-results" class="hidden">
+    <label>Verfügbare Netzwerke:</label>
+    <div id="network-list" style="max-height:200px;overflow-y:auto;border:1px solid #ccc;border-radius:6px;margin:4px 0"></div>
+  </div>
+
+  <!-- WiFi QR code input -->
   <div id="client-section" class="section">
+    <div class="form-row">
+      <label>WiFi via QR-Code (WIFI:T:...;S:...;P:...;;)</label>
+      <div style="display:flex;gap:6px">
+        <input id="wifi-qr-input" placeholder="WIFI:T:WPA;S:MeinNetz;P:Passwort;;" style="flex:1;font-size:.85em">
+        <button type="button" class="btn btn-secondary" onclick="parseQR()" style="min-width:auto;padding:8px 12px">QR</button>
+      </div>
+    </div>
     <div class="checkbox-row">
       <input type="checkbox" id="dhcp" checked>
       <label for="dhcp" style="margin:0">DHCP</label>

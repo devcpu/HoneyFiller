@@ -47,7 +47,7 @@ static Display display;
 static SystemInfo sysinfo;
 static OtaManager otaManager;
 static HoneyWebServer webServer(configManager, scale, servo, filling,
-                                 safety, sysinfo, otaManager);
+                                 safety, sysinfo, otaManager, wifiManager);
 static MqttClient mqttClient(configManager);
 static ApiClient apiClient(configManager);
 

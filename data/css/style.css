@@ -48,3 +48,10 @@ input:focus,select:focus{outline:none;border-color:#8b6914}
 .upload-area{border:2px dashed #ccc;border-radius:8px;padding:24px;text-align:center;margin:8px 0}
 .upload-area.dragging{border-color:#8b6914;background:#fdf8ef}
 .hidden{display:none}
+.net-item{display:flex;align-items:center;padding:10px 12px;border-bottom:1px solid #eee;cursor:pointer;gap:8px;min-height:44px}
+.net-item:last-child{border-bottom:none}
+.net-item:active{background:#f5f0e8}
+.net-item .ssid{flex:1;font-weight:600}
+.net-item .signal{font-size:.8em;color:#888;min-width:45px;text-align:right}
+.net-item .lock{font-size:.9em;min-width:20px;text-align:center}
+.scan-spinner{text-align:center;padding:12px;color:#888;font-size:.9em}

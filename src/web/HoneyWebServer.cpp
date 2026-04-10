@@ -11,7 +11,7 @@
 HoneyWebServer::HoneyWebServer(ConfigManager& config, Scale& scale,
                                  ValveServo& servo, FillingStateMachine& filling,
                                  SafetyManager& safety, SystemInfo& sysinfo,
-                                 OtaManager& ota)
+                                 OtaManager& ota, WifiManager& wifi)
     : server_(80)
     , ws_("/ws")
     , config_(config)
@@ -20,7 +20,8 @@ HoneyWebServer::HoneyWebServer(ConfigManager& config, Scale& scale,
     , filling_(filling)
     , safety_(safety)
     , sysinfo_(sysinfo)
-    , ota_(ota) {
+    , ota_(ota)
+    , wifi_(wifi) {
     memset(wsBuf_, 0, sizeof(wsBuf_));
 }
 
@@ -137,6 +138,16 @@ void HoneyWebServer::setupApiRoutes() {
                size_t index, uint8_t* data, size_t len, bool final) {
             handleOtaUpload(req, filename, index, data, len, final);
         });
+
+    // WiFi scan + QR code
+    server_.on("/api/wifi/scan", HTTP_GET,
+        [this](AsyncWebServerRequest* req) { handleWifiScan(req); });
+
+    server_.on("/api/wifi/qr", HTTP_POST,
+        [this](AsyncWebServerRequest* req) { req->send(400); },
+        nullptr,
+        [this](AsyncWebServerRequest* req, uint8_t* data, size_t len,
+               size_t, size_t) { handleWifiQR(req, data, len); });
 
     log_i("API routes registered");
 }
@@ -373,6 +384,63 @@ void HoneyWebServer::handleExpertAdjust(AsyncWebServerRequest* request,
     }
 
     sendOk(request);
+}
+
+void HoneyWebServer::handleWifiScan(AsyncWebServerRequest* request) {
+    int count = wifi_.scanNetworks();
+
+    JsonDocument doc;
+    JsonArray networks = doc["networks"].to<JsonArray>();
+
+    for (int i = 0; i < count && i < 20; i++) {
+        char ssid[33];
+        int rssi;
+        uint8_t encType;
+        wifi_.getScanResult(i, ssid, rssi, encType);
+
+        // Skip empty SSIDs (hidden networks)
+        if (strlen(ssid) == 0) continue;
+
+        JsonObject net = networks.add<JsonObject>();
+        net["ssid"] = ssid;
+        net["rssi"] = rssi;
+        net["enc"] = (encType != WIFI_AUTH_OPEN);
+    }
+
+    // Add current AP info for QR code generation
+    doc["apSSID"] = config_.getSSID();
+    doc["apMode"] = wifi_.isAPMode();
+
+    sendJson(request, 200, doc);
+}
+
+void HoneyWebServer::handleWifiQR(AsyncWebServerRequest* request,
+                                    uint8_t* data, size_t len) {
+    JsonDocument doc;
+    if (deserializeJson(doc, data, len) || !doc["qr"]) {
+        sendError(request, 400, "JSON with 'qr' expected");
+        return;
+    }
+
+    const char* qrString = doc["qr"];
+    char ssid[33];
+    char password[65];
+
+    if (!WifiManager::parseWifiQR(qrString, ssid, sizeof(ssid),
+                                   password, sizeof(password))) {
+        sendError(request, 400, "Invalid WiFi QR code format");
+        return;
+    }
+
+    // Save parsed credentials to config
+    config_.setSSID(ssid);
+    config_.setPassword(password);
+    config_.setAPMode(false);
+
+    JsonDocument resp;
+    resp["ssid"] = ssid;
+    resp["message"] = "WiFi credentials parsed and saved. Restart to connect.";
+    sendJson(request, 200, resp);
 }
 
 void HoneyWebServer::handleOtaUpload(AsyncWebServerRequest* request,

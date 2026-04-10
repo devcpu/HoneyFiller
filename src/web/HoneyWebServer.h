@@ -19,6 +19,7 @@
 #include "safety/SafetyManager.h"
 #include "sysinfo/SystemInfo.h"
 #include "ota/OtaManager.h"
+#include "network/WifiManager.h"
 
 /**
  * @class HoneyWebServer
@@ -31,7 +32,7 @@ public:
      */
     HoneyWebServer(ConfigManager& config, Scale& scale, ValveServo& servo,
                    FillingStateMachine& filling, SafetyManager& safety,
-                   SystemInfo& sysinfo, OtaManager& ota);
+                   SystemInfo& sysinfo, OtaManager& ota, WifiManager& wifi);
 
     /**
      * @brief Start web server, register routes.
@@ -69,6 +70,9 @@ private:
     void handleRestart(AsyncWebServerRequest* request);
     void handleExpertAdjust(AsyncWebServerRequest* request,
                             uint8_t* data, size_t len);
+    void handleWifiScan(AsyncWebServerRequest* request);
+    void handleWifiQR(AsyncWebServerRequest* request,
+                      uint8_t* data, size_t len);
 
     // --- OTA upload handler ---
     void handleOtaUpload(AsyncWebServerRequest* request, const String& filename,
@@ -94,6 +98,7 @@ private:
     SafetyManager& safety_;
     SystemInfo& sysinfo_;
     OtaManager& ota_;
+    WifiManager& wifi_;
 
     /// JSON buffer for WebSocket broadcasts (pre-allocated)
     char wsBuf_[256];
