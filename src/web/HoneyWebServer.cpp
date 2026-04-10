@@ -63,6 +63,7 @@ void HoneyWebServer::setupStaticRoutes() {
                 200, f.contentType, f.data, f.length);
             response->addHeader("Content-Encoding", "gzip");
             response->addHeader("Cache-Control", "no-store");
+            response->addHeader("Connection", "close");
             request->send(response);
         });
     }
@@ -549,21 +550,30 @@ void HoneyWebServer::broadcastStatus() {
 void HoneyWebServer::sendJson(AsyncWebServerRequest* request, int code,
                                 JsonDocument& doc) {
     size_t len = serializeJson(doc, httpResponseBuf_, sizeof(httpResponseBuf_));
-    request->send(code, "application/json",
-                  reinterpret_cast<const uint8_t*>(httpResponseBuf_), len);
+    AsyncWebServerResponse* resp = request->beginResponse(
+        code, "application/json",
+        reinterpret_cast<const uint8_t*>(httpResponseBuf_), len);
+    resp->addHeader("Connection", "close");
+    request->send(resp);
 }
 
 void HoneyWebServer::sendError(AsyncWebServerRequest* request, int code,
                                  const char* msg) {
     int len = snprintf(httpResponseBuf_, sizeof(httpResponseBuf_),
                        "{\"error\":\"%s\"}", msg);
-    request->send(code, "application/json",
-                  reinterpret_cast<const uint8_t*>(httpResponseBuf_), len);
+    AsyncWebServerResponse* resp = request->beginResponse(
+        code, "application/json",
+        reinterpret_cast<const uint8_t*>(httpResponseBuf_), len);
+    resp->addHeader("Connection", "close");
+    request->send(resp);
 }
 
 void HoneyWebServer::sendOk(AsyncWebServerRequest* request, const char* msg) {
     int len = snprintf(httpResponseBuf_, sizeof(httpResponseBuf_),
                        "{\"status\":\"%s\"}", msg);
-    request->send(200, "application/json",
-                  reinterpret_cast<const uint8_t*>(httpResponseBuf_), len);
+    AsyncWebServerResponse* resp = request->beginResponse(
+        200, "application/json",
+        reinterpret_cast<const uint8_t*>(httpResponseBuf_), len);
+    resp->addHeader("Connection", "close");
+    request->send(resp);
 }
