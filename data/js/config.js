@@ -21,8 +21,8 @@ function loadConfig(){
 // Password fields: only send if user typed something (non-empty)
 var PASSWORD_FIELDS=['password','mqttPassword','apiToken'];
 
-function saveConfig(e){
-  e.preventDefault();
+function saveConfig(){
+  toast('Saving...');
   var data={};
   FIELDS.forEach(function(f){
     var el=document.getElementById(f);if(!el)return;
@@ -160,6 +160,5 @@ function toast(msg,color){
 ['apMode','dhcp','mqttEnabled','apiEnabled'].forEach(function(id){
   document.getElementById(id).addEventListener('change',updateVisibility);
 });
-document.getElementById('config-form').addEventListener('submit',saveConfig);
 
 loadConfig();
