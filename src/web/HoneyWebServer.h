@@ -70,9 +70,8 @@ private:
     void handleRestart(AsyncWebServerRequest* request);
     void handleExpertAdjust(AsyncWebServerRequest* request,
                             uint8_t* data, size_t len);
-    void handleWifiScan(AsyncWebServerRequest* request);
-    void handleWifiQR(AsyncWebServerRequest* request,
-                      uint8_t* data, size_t len);
+    void handleWifiStartScan(AsyncWebServerRequest* request);
+    void handleWifiScanResults(AsyncWebServerRequest* request);
 
     // --- OTA upload handler ---
     void handleOtaUpload(AsyncWebServerRequest* request, const String& filename,

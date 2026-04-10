@@ -89,7 +89,7 @@ void WifiManager::startClient(ConfigManager& config) {
 
 bool WifiManager::isConnected() const {
     if (apMode_) {
-        return true;  // AP is always "connected"
+        return true;
     }
     return WiFi.status() == WL_CONNECTED;
 }
@@ -113,17 +113,31 @@ void WifiManager::getIPStr(char* buf, size_t bufLen) const {
     snprintf(buf, bufLen, "%d.%d.%d.%d", ip[0], ip[1], ip[2], ip[3]);
 }
 
-int WifiManager::scanNetworks() {
-    // Scan works in both AP and STA mode on ESP32
-    // In AP mode, WiFi.scanNetworks() temporarily enables STA for scanning
-    log_i("Starting WiFi scan...");
-    scanCount_ = WiFi.scanNetworks(false, false, false, 300);
-    log_i("WiFi scan complete: %d networks found", scanCount_);
-    return scanCount_;
+void WifiManager::startScan() {
+    if (scanActive_) return;
+
+    scanActive_ = true;
+    // async=true: returns immediately, scan runs in background
+    WiFi.scanNetworks(true);
+    log_i("WiFi async scan started");
+}
+
+bool WifiManager::isScanComplete() const {
+    if (!scanActive_) return false;
+    int16_t result = WiFi.scanComplete();
+    // WIFI_SCAN_RUNNING = -1, WIFI_SCAN_FAILED = -2, >= 0 = done
+    return result >= 0 || result == WIFI_SCAN_FAILED;
+}
+
+int WifiManager::getScanResultCount() const {
+    int16_t result = WiFi.scanComplete();
+    if (result < 0) return 0;
+    return result;
 }
 
 void WifiManager::getScanResult(int index, char* ssid, int& rssi, uint8_t& encType) const {
-    if (index < 0 || index >= scanCount_) {
+    int count = getScanResultCount();
+    if (index < 0 || index >= count) {
         ssid[0] = '\0';
         rssi = -100;
         encType = 0;
@@ -133,50 +147,4 @@ void WifiManager::getScanResult(int index, char* ssid, int& rssi, uint8_t& encTy
     ssid[32] = '\0';
     rssi = WiFi.RSSI(index);
     encType = WiFi.encryptionType(index);
-}
-
-bool WifiManager::parseWifiQR(const char* qrString, char* ssid, size_t ssidLen,
-                                char* password, size_t passLen) {
-    // Format: WIFI:T:WPA;S:MySSID;P:MyPassword;;
-    // or:     WIFI:S:MySSID;T:WPA;P:MyPassword;;
-    if (strncmp(qrString, "WIFI:", 5) != 0) {
-        return false;
-    }
-
-    ssid[0] = '\0';
-    password[0] = '\0';
-
-    const char* p = qrString + 5;
-    while (*p && *p != ';' && *(p+1) != ';') {
-        if (strncmp(p, "S:", 2) == 0) {
-            p += 2;
-            size_t i = 0;
-            while (*p && *p != ';' && i < ssidLen - 1) {
-                ssid[i++] = *p++;
-            }
-            ssid[i] = '\0';
-        } else if (strncmp(p, "P:", 2) == 0) {
-            p += 2;
-            size_t i = 0;
-            while (*p && *p != ';' && i < passLen - 1) {
-                password[i++] = *p++;
-            }
-            password[i] = '\0';
-        } else if (strncmp(p, "T:", 2) == 0) {
-            // Skip encryption type field
-            p += 2;
-            while (*p && *p != ';') p++;
-        } else if (strncmp(p, "H:", 2) == 0) {
-            // Skip hidden field
-            p += 2;
-            while (*p && *p != ';') p++;
-        } else {
-            // Skip unknown field
-            while (*p && *p != ';') p++;
-        }
-
-        if (*p == ';') p++;
-    }
-
-    return strlen(ssid) > 0;
 }

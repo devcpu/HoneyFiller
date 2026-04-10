@@ -1,4 +1,4 @@
-/* Configuration page: Load, Save, Show/Hide, WiFi Scan, QR Code */
+/* Configuration page: Load, Save, Show/Hide, WiFi Scan */
 
 var FIELDS=['apMode','ssid','password','dhcp','mqttEnabled','mqttTLS','mqttServer',
   'mqttPort','mqttUser','mqttPassword','mqttTopic','apiEnabled','apiTLS','apiEndpoint',
@@ -15,8 +15,6 @@ function loadConfig(){
       else if(d[f]!==undefined)el.value=d[f];
     });
     updateVisibility();
-    // Generate AP QR code if in AP mode
-    if(d.apMode)generateAPQR(d.ssid,d.password);
   });
 }
 
@@ -39,7 +37,6 @@ function saveConfig(e){
 function updateVisibility(){
   var ap=document.getElementById('apMode').checked;
   toggle('client-section',!ap);
-  toggle('ap-qr-section',ap);
   var dhcp=document.getElementById('dhcp').checked;
   toggle('static-ip-section',!dhcp&&!ap);
   toggle('mqtt-section',document.getElementById('mqttEnabled').checked);
@@ -53,7 +50,9 @@ function toggle(id,show){
   else{el.classList.remove('visible');el.classList.add('section')}
 }
 
-// --- WiFi Scan ---
+// --- WiFi Scan (async: start scan, then poll for results) ---
+
+var scanPollTimer=null;
 
 function scanWifi(){
   var btn=document.getElementById('btn-scan');
@@ -63,17 +62,37 @@ function scanWifi(){
   listEl.innerHTML='<div class="scan-spinner">Suche Netzwerke...</div>';
   resultsEl.classList.remove('hidden');
 
-  fetch('/api/wifi/scan').then(function(r){return r.json()}).then(function(d){
-    btn.disabled=false;btn.textContent='🔍 Suchen';
+  // Step 1: Start async scan
+  fetch('/api/wifi/scan',{method:'POST'}).then(function(r){return r.json()}).then(function(){
+    // Step 2: Poll for results every 500ms
+    if(scanPollTimer)clearInterval(scanPollTimer);
+    scanPollTimer=setInterval(pollScanResults,500);
+  }).catch(function(e){
+    btn.disabled=false;btn.textContent='Suchen';
+    toast('Scan error: '+e,'red');
+  });
+}
+
+function pollScanResults(){
+  fetch('/api/wifi/results').then(function(r){return r.json()}).then(function(d){
+    if(d.scanning)return; // Still scanning, keep polling
+
+    // Scan complete — stop polling
+    clearInterval(scanPollTimer);scanPollTimer=null;
+    var btn=document.getElementById('btn-scan');
+    btn.disabled=false;btn.textContent='Suchen';
+
+    var listEl=document.getElementById('network-list');
     listEl.innerHTML='';
     var nets=d.networks||[];
+
     if(nets.length===0){
       listEl.innerHTML='<div class="scan-spinner">Keine Netzwerke gefunden</div>';
       return;
     }
-    // Sort by signal strength
+
+    // Sort by signal strength, deduplicate
     nets.sort(function(a,b){return b.rssi-a.rssi});
-    // Deduplicate SSIDs
     var seen={};
     nets.forEach(function(n){
       if(seen[n.ssid])return;
@@ -82,13 +101,15 @@ function scanWifi(){
       div.className='net-item';
       div.innerHTML='<span class="lock">'+(n.enc?'🔒':'')+'</span>'
         +'<span class="ssid">'+escHtml(n.ssid)+'</span>'
-        +'<span class="signal">'+signalIcon(n.rssi)+' '+n.rssi+'dBm</span>';
+        +'<span class="signal">'+signalBars(n.rssi)+' '+n.rssi+'dBm</span>';
       div.onclick=function(){selectNetwork(n.ssid)};
       listEl.appendChild(div);
     });
-  }).catch(function(e){
-    btn.disabled=false;btn.textContent='🔍 Suchen';
-    toast('Scan error: '+e,'red');
+  }).catch(function(){
+    // Poll error — stop and reset
+    clearInterval(scanPollTimer);scanPollTimer=null;
+    var btn=document.getElementById('btn-scan');
+    btn.disabled=false;btn.textContent='Suchen';
   });
 }
 
@@ -102,7 +123,7 @@ function selectNetwork(ssid){
   toast('SSID: '+ssid);
 }
 
-function signalIcon(rssi){
+function signalBars(rssi){
   if(rssi>=-50)return '▂▄▆█';
   if(rssi>=-60)return '▂▄▆░';
   if(rssi>=-70)return '▂▄░░';
@@ -111,36 +132,6 @@ function signalIcon(rssi){
 
 function escHtml(s){
   var d=document.createElement('div');d.textContent=s;return d.innerHTML;
-}
-
-// --- WiFi QR Code ---
-
-function parseQR(){
-  var input=document.getElementById('wifi-qr-input').value.trim();
-  if(!input){toast('QR-String eingeben','red');return}
-  fetch('/api/wifi/qr',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({qr:input})
-  }).then(function(r){return r.json()}).then(function(d){
-    if(d.error){toast(d.error,'red');return}
-    toast(d.message||'OK');
-    loadConfig(); // Reload to show parsed SSID
-  }).catch(function(e){toast('Error: '+e,'red')});
-}
-
-/** Generate a QR code SVG for connecting to the ESP32 AP */
-function generateAPQR(ssid,password){
-  var el=document.getElementById('ap-qr');
-  if(!el||!ssid)return;
-  // WiFi QR format
-  var wifiStr='WIFI:T:WPA;S:'+ssid+';P:'+(password||'')+';H:false;;';
-  // Generate QR as simple text fallback (a proper QR lib would be ~4KB extra)
-  el.innerHTML='<div style="background:#fff;display:inline-block;padding:12px;border-radius:8px;border:1px solid #ccc">'
-    +'<div style="font-size:.75em;color:#888;margin-bottom:6px">WiFi QR-Code</div>'
-    +'<div style="font-family:monospace;font-size:.7em;word-break:break-all;max-width:250px;text-align:left">'+escHtml(wifiStr)+'</div>'
-    +'<div style="margin-top:8px;font-size:.85em"><b>SSID:</b> '+escHtml(ssid)+'</div>'
-    +'<div style="font-size:.85em"><b>Passwort:</b> '+escHtml(password||'(keins)')+'</div>'
-    +'</div>'
-    +'<div style="font-size:.75em;color:#999;margin-top:4px">Tipp: Diesen Text als QR-Code generieren<br>(z.B. via qr-code-generator.com)</div>';
 }
 
 // --- Servo Test ---
