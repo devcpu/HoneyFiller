@@ -151,8 +151,10 @@ private:
     float lastWeight_;              ///< Last measured weight
     uint32_t lastWeightChangeMs_;   ///< Timestamp of the last weight change
 
-    TimerHandle_t watchdogTimer_;   ///< Software watchdog timer
-    volatile bool watchdogFed_;     ///< Has the watchdog been fed?
+    TimerHandle_t watchdogTimer_;        ///< Software watchdog timer
+    StaticTimer_t watchdogTimerBuf_;     ///< Static buffer for watchdogTimer_
+    volatile bool watchdogFed_;          ///< Has the watchdog been fed?
 
-    EventGroupHandle_t safetyEvents_;  ///< Event group for panic signal
+    EventGroupHandle_t safetyEvents_;    ///< Event group for panic signal
+    StaticEventGroup_t safetyEventsBuf_; ///< Static buffer for safetyEvents_
 };

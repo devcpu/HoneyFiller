@@ -89,9 +89,10 @@ ConsistencyProfile SmartFilling::analyzeConsistency() const {
 
     if (profile.flowRateGPerSec > 0.5f) {
         float angleScale = desiredFlowRate / profile.flowRateGPerSec;
-        int currentAngle = config_.getFillAngleMin();
+        // Use actual current angle as base, fall back to min if unknown
+        int baseAngle = (currentFillAngle_ > 0) ? currentFillAngle_ : config_.getFillAngleMin();
 
-        profile.recommendedFillAngle = static_cast<int>(currentAngle * angleScale);
+        profile.recommendedFillAngle = static_cast<int>(baseAngle * angleScale);
 
         // Clamping to configured limits
         if (profile.recommendedFillAngle < config_.getFillAngleMin()) {

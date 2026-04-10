@@ -72,5 +72,6 @@ private:
     size_t written_ = 0;                ///< Bytes written so far
     char errorMsg_[64] = {};            ///< Last error text
     TimerHandle_t rollbackTimer_ = nullptr;  ///< 30s rollback timer
-    bool bootConfirmed_ = false;        ///< Boot has been confirmed
+    StaticTimer_t rollbackTimerBuf_;         ///< Static buffer for rollbackTimer_
+    bool bootConfirmed_ = false;             ///< Boot has been confirmed
 };

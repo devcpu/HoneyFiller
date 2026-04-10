@@ -10,13 +10,14 @@
 #include <cstring>
 
 bool OtaManager::begin() {
-    // Create rollback timer
-    rollbackTimer_ = xTimerCreate(
+    // Create rollback timer (static allocation)
+    rollbackTimer_ = xTimerCreateStatic(
         "OtaRollback",
         pdMS_TO_TICKS(30000),  // 30 seconds
         pdFALSE,               // One-shot
         this,
-        rollbackCallback
+        rollbackCallback,
+        &rollbackTimerBuf_
     );
 
     // Check if we booted from an OTA update

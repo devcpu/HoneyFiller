@@ -12,12 +12,13 @@ void LedController::begin() {
     pinMode(PIN_LED_RED, OUTPUT);
     allOff();
 
-    blinkTimer_ = xTimerCreate(
+    blinkTimer_ = xTimerCreateStatic(
         "LedBlink",
         pdMS_TO_TICKS(200),
         pdTRUE,    // Auto-Reload
         this,
-        blinkCallback
+        blinkCallback,
+        &blinkTimerBuf_
     );
 
     log_i("LedController initialized (green=%d, red=%d)", PIN_LED_GREEN, PIN_LED_RED);

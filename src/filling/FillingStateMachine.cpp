@@ -29,7 +29,6 @@ FillingStateMachine::FillingStateMachine(Scale& scale, ValveServo& servo,
     , flowReadingCount_(0)
     , lastAngleIncreaseMs_(0)
     , jarCount_(0)
-    , resultQueue_(nullptr)
     , cmdOpen_(false)
     , cmdFine_(false)
     , cmdClose_(false)
@@ -38,11 +37,8 @@ FillingStateMachine::FillingStateMachine(Scale& scale, ValveServo& servo,
 }
 
 bool FillingStateMachine::begin() {
-    resultQueue_ = xQueueCreate(8, sizeof(FillingResult));
-    if (!resultQueue_) {
-        log_e("FillingStateMachine: Failed to create result queue");
-        return false;
-    }
+    resultQueue_ = xQueueCreateStatic(8, sizeof(FillingResult),
+                                       resultQueueStorage_, &resultQueueBuf_);
 
     state_ = FillingState::IDLE;
     stateEntryMs_ = millis();
@@ -167,6 +163,7 @@ void FillingStateMachine::processFillingMain() {
         }
 
         servo_.openToAngle(currentFillAngle_);
+        smart_.setCurrentFillAngle(currentFillAngle_);
         log_i("Filling started: angle=%d, cutoff=%.1f",
               currentFillAngle_, cutoffWeight_);
     }
@@ -174,6 +171,11 @@ void FillingStateMachine::processFillingMain() {
     float weight = scale_.getWeightGrams();
     uint32_t elapsed = millis() - fillStartMs_;
     float targetWeight = config_.getTargetWeight();
+    if (targetWeight < 1.0f) {
+        log_e("Invalid target weight (%.1f), aborting fill", targetWeight);
+        transitionTo(FillingState::ERROR);
+        return;
+    }
     float filledPct = weight / targetWeight;
 
     // Record flow samples (max 1 per 200ms)
@@ -187,6 +189,7 @@ void FillingStateMachine::processFillingMain() {
             if (profile.flowRateGPerSec > 0.5f) {
                 currentFillAngle_ = profile.recommendedFillAngle;
                 servo_.openToAngle(currentFillAngle_);
+                smart_.setCurrentFillAngle(currentFillAngle_);
                 log_i("Consistency detected: %.1f g/s -> angle=%d",
                       profile.flowRateGPerSec, currentFillAngle_);
             }
@@ -202,6 +205,7 @@ void FillingStateMachine::processFillingMain() {
                 currentFillAngle_ = config_.getFillAngleMax();
             }
             servo_.openToAngle(currentFillAngle_);
+            smart_.setCurrentFillAngle(currentFillAngle_);
             lastAngleIncreaseMs_ = millis();
             log_i("Cautious start: slow flow, angle increased to %d", currentFillAngle_);
         }

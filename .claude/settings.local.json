@@ -12,7 +12,8 @@
       "Bash(/home/janusz/.platformio/packages/tool-esptoolpy/esptool.py --version)",
       "Bash(awk '{print $NF}')",
       "Bash(wc:*)",
-      "Bash(python3:*)"
+      "Bash(python3:*)",
+      "Bash(pio run:*)"
     ]
   }
 }

@@ -1,408 +1,374 @@
 # Code-Review Findings — Honey Filling Machine
 
-**Datum:** 2026-04-10
+**Datum:** 2026-04-11 (2. Review-Iteration)
 **Scope:** Alle 12 Module + main.cpp + Web-Frontend + Build-System + Dokumentation
-**Methode:** Automatisierte Exploration aller Quelldateien, manuelle Verifikation kritischer Stellen
+**Schwerpunkt:** Heap-Fragmentierung, Logik-Fehler, Best Practices, Doku-Compliance
+**Methode:** 3 parallele Explore-Agenten + manuelle Verifikation kritischer Stellen
+**Ausgenommen:** TLS-Zertifikatsvalidierung, REST-API-Auth (Heimnetz-Kontext, by design)
 
 ---
 
-## HIGH
+## Status vorheriger Findings (Review 2026-04-10)
 
-### #1 — Config-Save ueberschreibt Passwoerter mit Leerstrings
+| # | Finding | Status |
+|---|---------|--------|
+| 1 | Config-Save ueberschreibt Passwoerter | **FIXED** — `config.js:22,30`: PASSWORD_FIELDS-Check |
+| 2 | Keine Input-Validierung REST | **FIXED** — `ConfigManager.cpp:283-335`: constrain() und Bounds-Checks |
+| 3 | OTA Boot-Bestaetigung vor Tasks | **FIXED** — `main.cpp:395-403`: Verschoben nach loop() mit 10s Grace |
+| 4 | Keine Task-Fehlerpruefung | **FIXED** — `main.cpp:348-389`: configASSERT(h != nullptr) |
+| 5 | Static-Local-Flags | **FIXED** — `FillingStateMachine.h:184-186`: Member-Variablen mit Reset |
+| 6 | Silent Mutex-Timeout Scale | **FIXED** — `Scale.cpp:109,120,131`: log_w() bei Timeout |
+| 7 | Display-Semaphore-Timeout | **FIXED** — `Display.cpp:41,48,55`: jetzt pdMS_TO_TICKS(50) |
+| 8 | Blocking WiFi | **TEILW.** — `WifiManager.cpp:83-84`: Progress-Log, aber weiterhin delay(500) |
+| 10 | Endpoint-Anzahl falsch | **FIXED** — AGENTS.md aktualisiert auf 17 |
+| 17 | isStable() ignoriert Parameter | **FIXED** — `Scale.cpp:125`: Parameter entfernt |
+| 19 | Kein NVS-Logging | **FIXED** — `ConfigManager.cpp:11-12`: NVS_CHECK Macro |
 
-**Dateien:** `data/js/config.js:24-28`, `src/web/HoneyWebServer.cpp:248-291`
-
-**Problem:** Das Frontend definiert ALLE Config-Felder in einem Array (Zeile 3-7), inklusive
-`mqttPassword` und `apiToken`. Der GET-Endpoint `/api/config` gibt diese Felder
-korrekt NICHT zurueck (verifiziert: `HoneyWebServer.cpp:212-223`). Beim Laden der
-Config-Seite bleiben die Passwort-Felder daher leer.
-
-Beim Speichern sendet `saveConfig()` jedoch ALLE Felder — auch die leeren
-Passwort-Inputs als `""`. Im Backend prueft `handlePostConfig()`:
-
-```cpp
-if (!doc["mqttPassword"].isNull()) config_.setMqttPassword(doc["mqttPassword"]);
-```
-
-Ein leerer String ist in ArduinoJson NICHT null, daher wird das gespeicherte Passwort
-mit `""` ueberschrieben.
-
-**Auswirkung:** Jedes Config-Speichern loescht MQTT-Passwort und API-Token. MQTT/API-Verbindung
-bricht nach naechstem Reboot ab.
-
-**Fix-Vorschlag:** Im Frontend leere Strings fuer Passwort-Felder nicht mitsenden:
-```javascript
-else if(el.value !== '') data[f] = el.value;
-```
-Oder im Backend leere Strings fuer Passwort-Felder ignorieren.
+**7 von 9 behebbare Findings komplett gefixt. Gute Arbeit.**
 
 ---
 
-### #2 — Keine Input-Validierung auf REST-Endpoints
+## Neue Findings — Heap-Fragmentierung
 
-**Datei:** `src/web/HoneyWebServer.cpp:253-291`, `src/config/ConfigManager.cpp:162ff`
+### H1 — 9 dynamische FreeRTOS-Kernel-Objekte
 
-**Problem:** POST `/api/config` akzeptiert beliebige Werte ohne Bounds-Checks:
+**Severity:** HIGH (Heap-Fragmentierung)
 
-| Feld | Akzeptiert | Sinnvoller Bereich |
-|------|-----------|-------------------|
-| `servoMin/Max` | -999999 bis 999999 | 0-180 |
-| `fillAngleMax/Min` | beliebig | servoMin bis servoMax |
-| `fineAngle` | beliebig | 0 bis fillAngleMin |
-| `targetWeight` | negativ moeglich | > 0 |
-| `fineThresholdPct` | -5.0, 3.0 | 0.0-1.0 |
-| `glassTolerance` | negativ | > 0 |
+Alle FreeRTOS-Synchronisationsobjekte werden dynamisch alloziert, obwohl das
+Projekt sonst konsequent statische Allokation nutzt (Task-Stacks, Modul-Instanzen).
 
-Weder `HoneyWebServer` noch `ConfigManager`-Setter validieren Eingaben.
+| Objekt | Datei:Zeile | Typ | ~Groesse |
+|--------|-------------|-----|----------|
+| dataMutex_ | Scale.cpp:27 | xSemaphoreCreateMutex() | ~100B |
+| mutex_ | Display.cpp:13 | xSemaphoreCreateMutex() | ~100B |
+| eventQueue_ | TouchInput.cpp:24 | xQueueCreate(16, 8) | ~200B |
+| safetyEvents_ | SafetyManager.cpp:37 | xEventGroupCreate() | ~60B |
+| watchdogTimer_ | SafetyManager.cpp:50 | xTimerCreate() | ~160B |
+| blinkTimer_ | LedController.cpp:15 | xTimerCreate() | ~160B |
+| patternTimer_ | BuzzerController.cpp:20 | xTimerCreate() | ~160B |
+| resultQueue_ | FillingStateMachine.cpp:41 | xQueueCreate(8, 68) | ~600B |
+| rollbackTimer_ | OtaManager.cpp:14 | xTimerCreate() | ~160B |
 
-**Auswirkung:** Ungueltige Winkel koennen Servo-Schaeden verursachen. Negative Gewichte
-fuehren zu undefinierten Zustaenden in der FillingStateMachine.
+**Gesamt:** ~1700 Bytes in 9 separaten Heap-Bloecken beim Boot.
 
-**Fix-Vorschlag:** Validierung in ConfigManager-Settern (single point of truth):
+**Problem:** 9 Fragmentierungspunkte beim Systemstart. Werden nie freigegeben, aber
+durch ihre unterschiedlichen Groessen fragmentieren sie den Heap-Bereich zwischen
+den statischen Task-Stacks. Bei Langzeitbetrieb summiert sich dies mit den
+temporaeren Allokationen der WiFi/WebServer-Libraries.
+
+**Fix:** Statische Varianten verwenden:
 ```cpp
-void ConfigManager::setServoMin(int val) {
-    cfg_.servoMin = constrain(val, 0, 180);
-    prefs_.putInt("srvMin", cfg_.servoMin);
-}
+// Vorher:
+dataMutex_ = xSemaphoreCreateMutex();
+
+// Nachher (in .h):
+StaticSemaphore_t dataMutexBuf_;
+// (in .cpp):
+dataMutex_ = xSemaphoreCreateMutexStatic(&dataMutexBuf_);
 ```
+
+Analog: `xQueueCreateStatic()`, `xEventGroupCreateStatic()`, `xTimerCreateStatic()`.
 
 ---
 
-### #3 — OTA Boot-Bestaetigung vor Task-Erstellung
+### H2 — 5x `new AsyncCallbackJsonWebHandler` ohne Freigabe
 
-**Datei:** `src/main.cpp:349-382`
-
-**Problem:** `otaManager.confirmBoot()` wird in Zeile 349 aufgerufen, BEVOR die 8 FreeRTOS-Tasks
-erstellt werden (Zeilen 352-382).
+**Severity:** MEDIUM (Heap-Fragmentierung, einmalig)
+**Datei:** `src/web/HoneyWebServer.cpp:143-176`
 
 ```cpp
-// 11. Confirm OTA boot (system running stable)
-otaManager.confirmBoot();         // ← Zeile 349: Firmware als gueltig markiert
-
-// --- Start FreeRTOS tasks ---
-xTaskCreateStaticPinnedToCore(safetyTask, ...);   // Zeile 352
-xTaskCreateStaticPinnedToCore(scaleTask, ...);     // Zeile 356
-// ... 6 weitere Tasks
+auto* cfgHandler = new AsyncCallbackJsonWebHandler("/api/config", ...);   // 143
+auto* calWeightHandler = new AsyncCallbackJsonWebHandler(...);             // 150
+auto* servoHandler = new AsyncCallbackJsonWebHandler(...);                 // 157
+auto* modeHandler = new AsyncCallbackJsonWebHandler(...);                  // 164
+auto* expertHandler = new AsyncCallbackJsonWebHandler(...);                // 171
 ```
 
-**Auswirkung:** Wenn ein OTA-Update die Firmware aktualisiert und ein Task nach Erstellung
-sofort crasht, ist die neue Firmware bereits als gueltig markiert. Der 30s-Rollback-Timer
-greift nicht, weil `confirmBoot()` schon gelaufen ist.
+5 Heap-Allokationen (~200B je) die nie geloescht werden. ESPAsyncWebServer erfordert
+`new` fuer JSON-Handler — es gibt keine statische Alternative.
 
-**Fix-Vorschlag:** `confirmBoot()` nach Task-Erstellung verschieben, idealerweise mit einem
-Health-Check (z.B. erstes erfolgreiches Watchdog-Feed abwarten):
+**Auswirkung:** ~1000B einmaliger Heap-Verlust. Erzeugt 5 weitere Fragmentierungspunkte.
+Da einmalig beim Setup, ist das Risiko moderat. Zusammen mit H1 sind es 14 dynamische
+Allokationen beim Boot.
+
+**Moeglicher Fix:** Pointer als Member speichern fuer sauberes Lifecycle-Management:
 ```cpp
-// Alle Tasks erstellen...
-// Dann in loop() oder nach kurzer Verzoegerung:
-if (!bootConfirmed && millis() > BOOT_GRACE_MS) {
-    otaManager.confirmBoot();
-    bootConfirmed = true;
-}
+// In HoneyWebServer.h:
+AsyncCallbackJsonWebHandler* handlers_[5];
 ```
 
 ---
 
-### #4 — Keine Fehlerpruefung bei Task-Erstellung
+### H3 — ArduinoJson v7 `JsonDocument` alloziert auf dem Heap
 
-**Datei:** `src/main.cpp:352-382`
+**Severity:** MEDIUM (Heap-Fragmentierung, bei jedem HTTP-Request)
+**Datei:** `src/web/HoneyWebServer.cpp:206, 330, 347, 396, 435`
 
-**Problem:** Alle 8 `xTaskCreateStaticPinnedToCore()`-Aufrufe ignorieren den Rueckgabewert.
-Bei statischer Allokation ist ein Fehlschlag zwar unwahrscheinlich (kein Heap noetig),
-aber bei fehlerhaftem Stack-Pointer oder TCB-Pointer dennoch moeglich.
+ArduinoJson v7.4.3 (aus platformio.ini:32) nutzt automatische Speicherverwaltung.
+`JsonDocument` alloziert intern via `malloc()` wenn das Dokument waechst.
 
 ```cpp
-xTaskCreateStaticPinnedToCore(safetyTask, "Safety",
-    sizeof(safetyTaskStack)/sizeof(StackType_t), nullptr,
-    PRIORITY_SAFETY, safetyTaskStack, &safetyTaskTCB, 0);
-// Kein Check auf nullptr-Rueckgabe
+JsonDocument doc;                            // Zeile 206 (handleGetConfig)
+// ... 30+ doc["key"] = value Zuweisungen
+serializeJson(doc, httpResponseBuf_, ...);   // Zeile 553
+// doc geht out-of-scope -> free()
 ```
 
-**Auswirkung:** Wenn insbesondere der Safety-Task nicht erstellt wird, laeuft das System
-ohne Sicherheitsueberwachung.
+**Bei jedem HTTP-Request:** malloc → fill → serialize → free. Die Config-Response
+hat ~30 Felder, was zu einer ~1-2KB Heap-Allokation pro Request fuehrt.
 
-**Fix-Vorschlag:**
+**Auswirkung:** Bei normalem Gebrauch (Config-Seite laden, Sysinfo abrufen)
+entstehen wiederholte Allokationen verschiedener Groessen. Die Serialisierung
+selbst geht korrekt in den statischen `httpResponseBuf_[2048]`, aber das
+JsonDocument-Backing ist dynamisch.
+
+**Fix-Vorschlag:** `JsonDocument` mit festem Allocator oder Scratch-Buffer nutzen,
+wenn ArduinoJson v7 das unterstuetzt. Alternativ: Akzeptieren und dokumentieren,
+da die Allokationen kurzlebig und regelmaessig sind (gleiche Groesse).
+
+---
+
+### H4 — `WiFi.localIP().toString()` erzeugt temporaere Strings
+
+**Severity:** LOW (Heap-Fragmentierung, selten)
+
+8 Stellen im Code erzeugen temporaere Arduino-String-Objekte via `.toString()`:
+
+| Datei:Zeile | Kontext | Haeufigkeit |
+|-------------|---------|-------------|
+| WifiManager.cpp:46 | AP-Start Log | 1x Boot |
+| WifiManager.cpp:93 | Client-Connect Log | 1x Boot |
+| WifiManager.cpp:109 | getIP() Return | Selten (nicht in Hot-Path) |
+| WifiManager.cpp:111 | getIP() Return | Selten |
+| HoneyWebServer.cpp:135 | POST-Handler Log | Pro JSON-POST |
+| HoneyWebServer.cpp:303 | Config-Save Log | Pro Config-Save |
+| HoneyWebServer.cpp:428 | WiFi-Scan Log | Pro Scan |
+| HoneyWebServer.cpp:516 | WS-Connect Log | Pro Client-Connect |
+
+**Jede toString()-Aufruf:** `new char[16]` → sprintf → return String → `.c_str()` → String destruktor → `free`.
+
+**Auswirkung:** Kleine (16B) Allokationen, die sofort wieder freigegeben werden.
+In isolierter Betrachtung harmlos, aber in Kombination mit H3 (JsonDocument) koennen
+diese die Heap-Fragmentierung verstaerken.
+
+**Fix fuer Log-Stellen:** IP direkt als 4 Bytes formatieren:
 ```cpp
-TaskHandle_t h = xTaskCreateStaticPinnedToCore(safetyTask, "Safety", ...);
-configASSERT(h != nullptr);  // Reboot bei Fehler
+IPAddress ip = WiFi.localIP();
+char buf[16];
+snprintf(buf, sizeof(buf), "%d.%d.%d.%d", ip[0], ip[1], ip[2], ip[3]);
+log_i("IP=%s", buf);
+```
+
+**Fix fuer WifiManager::getIP()/getSSID():** Methoden entfernen oder deprecaten.
+`getIPStr()` (char-Buffer-Variante) existiert bereits und wird korrekt verwendet.
+
+---
+
+### H5 — `http.errorToString()` alloziert String im Fehlerfall
+
+**Severity:** LOW
+**Datei:** `src/comms/ApiClient.cpp:81`
+
+```cpp
+log_w("API POST failed: %s", http.errorToString(httpCode).c_str());
+```
+
+`errorToString()` gibt Arduino String zurueck. Alloziert ~30B auf dem Heap, wird
+sofort freigegeben. Nur im Fehlerfall, daher selten.
+
+**Fix:** HTTP-Fehlercode direkt loggen: `log_w("API POST failed: HTTP %d", httpCode);`
+
+---
+
+## Neue Findings — Logik und Design
+
+### L1 — `analyzeConsistency()` nutzt falschen Basiswinkel
+
+**Severity:** MEDIUM (Logik-Fehler)
+**Datei:** `src/filling/SmartFilling.cpp:92`
+
+```cpp
+float angleScale = desiredFlowRate / profile.flowRateGPerSec;
+int currentAngle = config_.getFillAngleMin();  // BUG: Immer Minimum!
+profile.recommendedFillAngle = static_cast<int>(currentAngle * angleScale);
+```
+
+**Problem:** Die Funktion nutzt IMMER `getFillAngleMin()` als Basis fuer die
+Winkel-Skalierung. Wenn die Maschine aktuell bei 70° fuellt und der gewuenschte
+Flow 50% weniger ist, wird von fillAngleMin (z.B. 20°) aus skaliert statt von 70°.
+
+**Vergleich:** `suggestFillAngle()` (Zeile 147-149) nutzt korrekt `currentFillAngle_`
+als Basis. Inkonsistentes Muster.
+
+**Auswirkung:** Im AUTO-Modus nach 3 Flow-Samples (FillingStateMachine.cpp:185-189)
+wird ein suboptimaler Winkel empfohlen. Die Skalierung von einem zu kleinen
+Basiswinkel fuehrt zu zu kleinen Empfehlungen bei zaehfluessigem Honig.
+
+**Fix:** `currentFillAngle_` als Parameter uebergeben oder als Member nutzen:
+```cpp
+int currentAngle = (currentFillAngle_ > 0) ? currentFillAngle_ : config_.getFillAngleMin();
 ```
 
 ---
 
-## MEDIUM
+### L2 — Division durch Null bei targetWeight == 0
 
-### #5 — Static-Local-Flags in FillingStateMachine
-
-**Datei:** `src/filling/FillingStateMachine.cpp:240, 332`
-
-**Problem:** Zwei State-Handler nutzen `static bool` fuer Entry-Actions:
+**Severity:** MEDIUM (Logik-Fehler)
+**Datei:** `src/filling/FillingStateMachine.cpp:177`
 
 ```cpp
-void FillingStateMachine::processFillingFine() {
-    static bool fineEntered = false;       // Zeile 240
-    if (!fineEntered) {
-        servo_.openFine();
-        fineEntered = true;
-    }
-    // ...
-    fineEntered = false;                   // Zeile 251: manueller Reset
-}
-
-void FillingStateMachine::processComplete() {
-    static bool signaled = false;          // Zeile 332
-    if (!signaled) {
-        buzzer_.beepComplete();
-        signaled = true;
-    }
-}
+float filledPct = weight / targetWeight;   // Division by zero wenn targetWeight == 0
 ```
 
-**Problem:** `static` Variablen ueberleben die Instanz und werden nicht automatisch zurueckgesetzt
-wenn `transitionTo()` aufgerufen wird. Bei unerwarteten State-Wechseln (z.B. Panic waehrend
-FILLING_FINE) koennte `fineEntered` auf `true` stehen bleiben.
+ConfigManager validiert `targetWeight >= 1.0f` (Zeile 311), aber:
+- Beim Boot wird `loadFromNVS()` aufgerufen (Zeile 151): `prefs_.getFloat("targetW", DEFAULT_TARGET_WEIGHT)`
+- Wenn NVS korrupt ist und 0.0 liefert, greift der Default (500g)
+- Aber: `getTargetWeight()` liest direkt aus `cfg_`, ohne erneute Validierung
 
-**Fix-Vorschlag:** Als Member-Variablen deklarieren und in `transitionTo()` zuruecksetzen:
+**Auswirkung:** Extrem unwahrscheinlich im Normalbetrieb (Validierung in Setter),
+aber nicht defensiv abgesichert.
+
+**Fix:** Guard in processFillingMain():
 ```cpp
-// In der Klasse:
-bool fineEntered_ = false;
-bool completeSignaled_ = false;
-
-void FillingStateMachine::transitionTo(FillingState newState) {
-    fineEntered_ = false;
-    completeSignaled_ = false;
-    // ... bestehender Code
-}
+float targetWeight = config_.getTargetWeight();
+if (targetWeight < 1.0f) { transitionTo(FillingState::ERROR); return; }
 ```
 
 ---
 
-### #6 — Silent Mutex-Timeout in Scale-Gettern
+### L3 — `fillStartMs_ == 0` als Sentinel bei millis()-Wrap
 
-**Datei:** `src/scale/Scale.cpp:103-128`
-
-**Problem:** Drei Getter geben bei Mutex-Timeout Standardwerte zurueck, ohne dies zu loggen:
+**Severity:** LOW (Edge Case)
+**Datei:** `src/filling/FillingStateMachine.cpp:158`
 
 ```cpp
-float Scale::getWeightGrams() const {
-    float w = 0.0f;
-    if (xSemaphoreTake(dataMutex_, pdMS_TO_TICKS(10)) == pdTRUE) {
-        w = currentWeight_;
-        xSemaphoreGive(dataMutex_);
-    }
-    return w;  // 0.0f bei Timeout — ununterscheidbar von echtem Gewicht
-}
+if (fillStartMs_ == 0) {
+    fillStartMs_ = millis();   // Was wenn millis() exakt 0 zurueckgibt?
 ```
 
-Betroffen: `getWeightGrams()` (Zeile 103), `getRawWeightGrams()` (Zeile 112),
-`isStable()` (Zeile 121).
+`millis()` gibt 0 zurueck bei: (a) Systemstart, (b) nach exakt 49.7 Tagen Wrap.
 
-**Auswirkung:** Die FillingStateMachine bekommt `0.0f` und interpretiert es als
-"kein Gewicht auf der Waage". Koennte faelschlich Glas-Entfernung erkennen.
+**Auswirkung:** Bei (a) irrelevant — Filling startet nicht sofort nach Boot.
+Bei (b) muesste der Zustandswechsel zu FILLING_MAIN exakt in dem einen Tick
+stattfinden, in dem millis() == 0 ist. Extrem unwahrscheinlich.
 
-**Fix-Vorschlag:** `log_w()` bei Timeout, oder separates `bool` fuer Gueltigkeitsstatus.
+**Fix (optional):** Separates `bool fillStarted_` Flag statt Sentinel-Wert.
 
 ---
 
-### #7 — Display-Semaphore-Timeout zu kurz
+### L4 — Flow-Rate als Gesamtdurchschnitt statt gleitendes Fenster
 
-**Datei:** `src/display/Display.cpp` (alle `set*()`-Methoden)
-
-**Problem:** Alle Display-Setter nutzen `pdMS_TO_TICKS(5)` als Mutex-Timeout.
-Die I2C-Uebertragung via `u8g2_.sendBuffer()` dauert ca. 10ms bei 400kHz.
-Waehrend des Renderings werden eingehende `setWeight()`, `setMode()` etc.
-still verworfen.
-
-**Auswirkung:** Bei 4 Hz Render-Rate und 5 Hz WebSocket-Weight-Updates gehen
-regelmaessig Display-Updates verloren. Nicht kritisch, aber das Display
-zeigt veraltete Werte.
-
-**Fix-Vorschlag:** Timeout auf `pdMS_TO_TICKS(50)` erhoehen oder Double-Buffering
-mit separatem Render-Mutex implementieren.
-
----
-
-### #8 — Blocking WiFi-Verbindung im Setup
-
-**Datei:** `src/network/WifiManager.cpp:78-82`
-
-**Problem:** `startClient()` nutzt `delay(500)` in einer Schleife (bis 30 Iterationen = 15s):
-
-```cpp
-while (WiFi.status() != WL_CONNECTED && retries < 30) {
-    delay(500);   // Arduino delay(), nicht vTaskDelay()
-    retries++;
-}
-```
-
-**Auswirkung:** In `setup()` ist dies akzeptabel (FreeRTOS-Scheduler laeuft noch nicht).
-Aber: `delay()` blockiert den gesamten Core. Wenn WiFi unerreichbar ist,
-startet das System erst nach 15s. Kein Log-Output waehrend des Wartens.
-
-**Fix-Vorschlag:** Fortschritts-Logging alle 5 Retries und ggf. frueherer Abbruch:
-```cpp
-if (retries % 5 == 0) log_i("WiFi connecting... (%d/30)", retries);
-```
-
----
-
-### #9 — Flow-Rate-Berechnung ueber gesamte Fuellzeit
-
+**Severity:** LOW (Design-Entscheidung)
 **Datei:** `src/filling/SmartFilling.cpp:74-84, 164-172`
-
-**Problem:** `getCurrentFlowRate()` und `analyzeConsistency()` berechnen die
-Durchschnitts-Fliessrate von Sample[0] bis Sample[last]:
 
 ```cpp
 float deltaWeight = flowSamples_[lastIdx].weightG - flowSamples_[0].weightG;
 float deltaTimeS = (flowSamples_[lastIdx].elapsedMs - flowSamples_[0].elapsedMs) / 1000.0f;
 ```
 
-Bei aendernder Viskositaet (z.B. durch Temperaturwechsel waehrend einer Fuellsession)
-ist der Gesamtdurchschnitt ungenau fuer Vorhersagen.
-
-**Auswirkung:** Die Winkel-Optimierung in `suggestFillAngle()` reagiert traege auf
-Viskositaetsaenderungen. Fuer den typischen Heimgebrauch (gleichmaessige Raumtemperatur)
-vermutlich ausreichend.
-
-**Hinweis:** Die EMA-basierte Drip-Berechnung (`recordDrip()`) ist davon nicht
-betroffen — diese lernt korrekt adaptiv.
+Berechnet Durchschnitt ueber gesamte Fuellzeit. Bei aendernder Viskositaet
+(Temperaturwechsel) ungenau. Fuer den typischen Heimgebrauch (gleichmaessige
+Raumtemperatur) akzeptabel.
 
 ---
 
-### #10 — Endpoint-Anzahl in AGENTS.md falsch
+## Verbleibende Findings aus erstem Review
 
-**Datei:** `AGENTS.md`
+### V1 — Blocking WiFi delay(500)
 
-**Problem:** Dokumentiert: "REST API (15 endpoints)". Tatsaechlich: 17 Endpoints.
+**Severity:** LOW (nur im Setup, FreeRTOS-Scheduler laeuft noch nicht)
+**Datei:** `src/network/WifiManager.cpp:81`
 
-Fehlende in der Zaehlung:
-- `/api/expert/adjust` (POST)
-- `/api/update` (POST, OTA)
-
-**Fix:** Zahl in AGENTS.md auf 17 korrigieren.
+`delay(500)` statt `vTaskDelay()`. Im Setup-Kontext akzeptabel, da der Scheduler
+erst nach `setup()` voll aktiv ist. Progress-Logging wurde hinzugefuegt (Zeile 83-84).
 
 ---
 
-### #11 — String-Allokation im WebServer
+### V2 — LEDC-Channel hardcoded
 
-**Datei:** `src/web/HoneyWebServer.cpp`
-
-**Problem:** JSON-Responses nutzen `String` fuer ArduinoJson-Serialisierung.
-Dies alloziert Heap-Speicher fuer jeden HTTP-Response.
-
-**Auswirkung:** Nicht im 50Hz-Hot-Path (Filling/Scale), daher keine unmittelbare
-Gefahr. Bei intensiver Web-UI-Nutzung (Config-Aenderungen, Kalibrierung)
-koennte Heap-Fragmentierung auftreten.
-
-**Hinweis:** Der 5 Hz WebSocket-Broadcast nutzt korrekt einen vorallozierten
-`char wsBuf_[256]` — nur die HTTP-Handler sind betroffen.
-
----
-
-## LOW
-
-### #12 — Float-Vergleich ohne Epsilon
-
-**Datei:** `src/scale/Scale.cpp:152`
-
-```cpp
-if (factor != 0.0f && factor != 1.0f)
-```
-
-Direkter Float-Vergleich. Bei Fliesskomma-Rundung koennte `factor` z.B.
-`0.9999999f` sein und den Check passieren. In der Praxis hier unkritisch,
-da der Wert direkt aus NVS gelesen wird (exakte Repraesentation).
-
----
-
-### #13 — Servo.attach() ohne Error-Check
-
-**Datei:** `src/servo/ValveServo.cpp:24`
-
-```cpp
-servo_.attach(PIN_SERVO, 500, 2400);
-```
-
-Rueckgabewert wird nicht geprueft. Bei ungueltigem Pin wuerde das Servo
-nicht funktionieren, ohne Fehlermeldung.
-
----
-
-### #14 — LEDC-Channel hardcoded
-
+**Severity:** LOW
 **Datei:** `src/output/BuzzerController.cpp:12`
 
-```cpp
-static constexpr uint8_t BUZZER_LEDC_CHANNEL = 4;
-```
-
-Kein zentrales Channel-Management. Wenn ein anderes Modul zufaellig Channel 4
-nutzt, gibt es Konflikte. Aktuell nutzt nur der Buzzer LEDC, daher kein Problem.
+Channel 4 fest verdrahtet. Aktuell kein Konflikt, da nur der Buzzer LEDC nutzt.
 
 ---
 
-### #15 — Uptime-Overflow nach 49 Tagen
+### V3 — Uptime-Overflow nach 49 Tagen
 
+**Severity:** LOW
 **Datei:** `src/sysinfo/SystemInfo.cpp`
 
-`millis() / 1000` als `uint32_t` laeuft nach ~49.7 Tagen ueber und zeigt
-Uptime 0. Fuer eine Honig-Abfuellmaschine (saisonaler Einsatz) unkritisch.
+`millis()/1000` als uint32_t laeuft nach ~49.7 Tagen ueber.
+Fuer saisonale Honig-Abfuellung unkritisch.
 
 ---
 
-### #16 — OTA-Progress nicht an Frontend gemeldet
+### V4 — OTA-Progress nicht ans Frontend gemeldet
 
+**Severity:** LOW
 **Datei:** `src/ota/OtaManager.h/cpp`, `src/web/HoneyWebServer.cpp`
 
-`OtaManager` implementiert `getProgress()`, aber der WebServer nutzt diese
-Funktion nicht. Waehrend eines OTA-Uploads sieht der User keinen Fortschritt.
-Die `update.html` zeigt nur "Uploading..." ohne Prozentanzeige.
+`getProgress()` existiert, wird aber nicht genutzt. User sieht keinen
+Upload-Fortschritt. Pruefen ob `/api/update/progress` Endpoint existiert
+(Agent meldete Zeile 195 — nicht verifiziert).
 
 ---
 
-### #17 — isStable() ignoriert Parameter
+### V5 — Fehlende Doxygen in Edge-Cases
 
-**Datei:** `src/scale/Scale.cpp:122`
+**Severity:** LOW (Dokumentation)
 
-```cpp
-bool Scale::isStable(float toleranceG) const {
-    (void)toleranceG;  // Parameter wird verworfen
-```
-
-Die Signatur suggeriert konfigurierbare Toleranz, aber der Wert wird ignoriert.
-Stattdessen wird die Stabilitaet intern mit `DEFAULT_SCALE_STABLE_TOL` berechnet.
-Entweder Parameter nutzen oder aus Signatur entfernen.
+- SmartFilling: Flow-Rate-Semantik (Gesamt vs. gleitend) nicht erklaert
+- JsonDocument Heap-Verhalten nicht dokumentiert
+- Display: Warum 50ms Mutex-Timeout?
 
 ---
 
-## DOC / LOGGING
+## Heap-Fragmentierung: Gesamtbild
 
-### #18 — Fehlende Doxygen-Dokumentation in Edge-Cases
+### Statische Allokationen (korrekt, kein Fragmentierungs-Risiko)
 
-- **Display:** Mutex-Timeout-Rationale (warum 5ms?) nicht dokumentiert
-- **SmartFilling:** Flow-Rate-Berechnung (Gesamt vs. gleitend) nicht erklaert
-- **SystemInfo:** JSON-Feld-Struktur von `toJson()` nicht dokumentiert
-- **Scale:** Verhalten bei Mutex-Timeout nicht dokumentiert
+| Komponente | Groesse | Anzahl |
+|-----------|---------|--------|
+| Task-Stacks | 38,912 B | 8 Bloecke |
+| Modul-Instanzen | ~5,000 B | 12 statische Globals |
+| httpResponseBuf_ | 2,048 B | 1 (global) |
+| wsBuf_ | 256 B | 1 (Member) |
+| jsonBuf_ (MQTT) | 512 B | 1 (Member) |
+| jsonBuf_ (API) | 512 B | 1 (Member) |
+| urlBuf_ (API) | 192 B | 1 (Member) |
 
----
+### Dynamische Allokationen beim Boot (H1 + H2)
 
-### #19 — Kein Logging bei NVS-Schreibfehlern
+| Komponente | Groesse | Anzahl | Freigabe |
+|-----------|---------|--------|----------|
+| FreeRTOS Kernel-Objekte | ~1,700 B | 9 Bloecke | NIE |
+| AsyncCallbackJsonWebHandler | ~1,000 B | 5 Bloecke | NIE |
+| WiFi/WebServer-Libraries intern | ~15,000 B | variabel | Teilweise |
 
-**Datei:** `src/config/ConfigManager.cpp:162ff`
+### Dynamische Allokationen zur Laufzeit (H3 + H4 + H5)
 
-Alle Setter aktualisieren erst den RAM-Cache und schreiben dann in NVS:
+| Trigger | Groesse | Haeufigkeit |
+|---------|---------|-------------|
+| JsonDocument (HTTP-Request) | ~1-2 KB | Pro Request (sofort freigegeben) |
+| toString() in Logs | ~16 B | Pro Event (sofort freigegeben) |
+| errorToString() | ~30 B | Pro API-Fehler (sofort freigegeben) |
+| WiFi/MQTT-Libraries intern | variabel | Bei Reconnect |
 
-```cpp
-void ConfigManager::setAPMode(bool ap) {
-    cfg_.apMode = ap;                // RAM-Cache aktualisiert
-    prefs_.putBool("apMode", ap);    // NVS-Schreibfehler wird ignoriert
-}
-```
+### Bewertung
 
-`prefs_.putX()` gibt `size_t` (geschriebene Bytes) zurueck. Bei NVS-Fehler
-(z.B. Partition voll) gibt die Funktion 0 zurueck — wird nicht geprueft.
+**Risiko: MODERAT.** Die 14 Boot-Allokationen (H1+H2) fragmentieren den Heap initial.
+Dazu kommen die wiederholten JsonDocument-Allokationen (H3) bei jedem HTTP-Request.
+Wenn WiFi-Libraries im Hintergrund ebenfalls allozieren/freigeben, kann das ueber
+Stunden/Tage zu einer Situation fuehren, in der `ESP.getMaxAllocHeap()` deutlich unter
+`ESP.getFreeHeap()` liegt.
 
-**Auswirkung:** Config scheint gespeichert (RAM-Cache stimmt), geht aber beim
-naechsten Reboot verloren. Kein Log-Hinweis auf das Problem.
+**Empfohlene Reihenfolge fuer Fixes:**
+1. **H1** — FreeRTOS Kernel-Objekte statisch machen (eliminiert 9 Fragmentierungspunkte)
+2. **L1** — analyzeConsistency() Basiswinkel korrigieren (Logik-Bug)
+3. **H3** — JsonDocument-Verhalten dokumentieren / ggf. Scratch-Buffer
+4. **H4** — toString() in Logs durch snprintf ersetzen
+5. **H5** — errorToString() durch Fehlercode ersetzen
 
 ---
 
@@ -410,13 +376,15 @@ naechsten Reboot verloren. Kein Log-Hinweis auf das Problem.
 
 | Aspekt | Bewertung | Details |
 |--------|-----------|---------|
-| FreeRTOS-Architektur | Exzellent | Statische Stacks, korrekte Core-Zuweisung, dokumentierte Prioritaeten |
-| Safety-System | Exzellent | Spinlock fuer ISR, 5s Grace-Period gegen Boot-Fehlausloesung, Watchdog |
-| Thread-Safety | Sehr gut | Mutex, Queue, Spinlock korrekt eingesetzt; keine Race Conditions |
+| FreeRTOS-Architektur | Exzellent | Statische Task-Stacks, korrekte Core-Zuweisung, Prioritaeten |
+| Safety-System | Exzellent | Spinlock fuer ISR, Grace-Period, Watchdog |
+| Thread-Safety | Sehr gut | Mutex, Queue, Spinlock korrekt; keine Race Conditions |
 | Doxygen-Abdeckung | ~95% | Fast alle Module/Funktionen dokumentiert |
-| Hot-Path-Disziplin | Sehr gut | Kein `String` in Scale/Safety/Filling; nur `char[]` |
-| Passwort-Handling | Gut | GET `/api/config` exponiert Passwoerter/Tokens NICHT |
-| EMA-Drip-Learning | Gut | Sinnvolles Clamping, adaptives Lernen ueber Sessions |
-| Web-Asset-Embedding | Gut | PROGMEM statt LittleFS, Single-Binary-Flash |
-| Build-System | Gut | Multi-Language, Git-Version-Injection, Web-Asset-Komprimierung |
-| Panic-System | Gut | IRAM_ATTR ISR, portMUX Spinlock, sofortiges Servo-Close |
+| Hot-Path-Disziplin | Sehr gut | Kein String in Scale/Safety/Filling; nur char[] |
+| Passwort-Handling | Gut | GET exponiert keine Passwoerter, Frontend-Fix korrekt |
+| Config-Validierung | Gut | constrain() fuer Servo, Bounds fuer Filling-Parameter |
+| NVS-Fehlerbehandlung | Gut | NVS_CHECK Macro loggt Fehler |
+| OTA-Rollback | Gut | 10s Grace-Period in loop(), configASSERT fuer Tasks |
+| EMA-Drip-Learning | Gut | Sinnvolles Clamping, adaptives Lernen |
+| Web-Asset-Embedding | Gut | PROGMEM, Single-Binary, gzip-komprimiert |
+| AGENTS.md-Compliance | Sehr gut | Alle Architektur-Claims verifiziert korrekt |

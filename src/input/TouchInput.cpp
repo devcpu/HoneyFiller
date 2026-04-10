@@ -21,11 +21,8 @@ bool TouchInput::begin() {
         lastState_[i] = false;
     }
 
-    eventQueue_ = xQueueCreate(16, sizeof(TouchEvent));
-    if (!eventQueue_) {
-        log_e("TouchInput: Queue creation failed");
-        return false;
-    }
+    eventQueue_ = xQueueCreateStatic(16, sizeof(TouchEvent),
+                                      eventQueueStorage_, &eventQueueBuf_);
 
     log_i("TouchInput initialized (pins: %d, %d, %d, %d, threshold: %d)",
           pins_[0], pins_[1], pins_[2], pins_[3], threshold_);

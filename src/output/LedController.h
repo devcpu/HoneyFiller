@@ -59,6 +59,7 @@ private:
     static void blinkCallback(TimerHandle_t xTimer);
 
     TimerHandle_t blinkTimer_ = nullptr;    ///< FreeRTOS software timer
+    StaticTimer_t blinkTimerBuf_;           ///< Static buffer for blinkTimer_
     int blinkRemaining_ = 0;                ///< Remaining blink cycles
     bool blinkState_ = false;               ///< Current LED state in pattern
 };

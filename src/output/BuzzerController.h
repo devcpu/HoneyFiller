@@ -60,6 +60,7 @@ private:
     void toneOn(bool on);
 
     TimerHandle_t patternTimer_ = nullptr;  ///< FreeRTOS software timer
+    StaticTimer_t patternTimerBuf_;         ///< Static buffer for patternTimer_
     uint8_t patternStep_ = 0;               ///< Current step in the pattern
     uint8_t patternTotal_ = 0;              ///< Total number of steps
     uint8_t ledcChannel_ = 0;               ///< LEDC channel for PWM

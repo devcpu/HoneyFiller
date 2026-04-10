@@ -78,4 +78,6 @@ private:
 
     /// Event queue
     QueueHandle_t eventQueue_ = nullptr;
+    StaticQueue_t eventQueueBuf_;                              ///< Static buffer for eventQueue_
+    uint8_t eventQueueStorage_[16 * sizeof(TouchEvent)] = {};  ///< Static storage for eventQueue_ items
 };

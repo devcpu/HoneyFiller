@@ -42,8 +42,10 @@ void WifiManager::startAP(ConfigManager& config, bool useFallbackDefaults) {
     WiFi.softAP(ssid, password);
     connected_ = true;
 
-    log_i("WiFi AP started: SSID=%s, IP=%s%s", ssid,
-          WiFi.softAPIP().toString().c_str(),
+    IPAddress apIp = WiFi.softAPIP();
+    char apIpStr[16];
+    snprintf(apIpStr, sizeof(apIpStr), "%d.%d.%d.%d", apIp[0], apIp[1], apIp[2], apIp[3]);
+    log_i("WiFi AP started: SSID=%s, IP=%s%s", ssid, apIpStr,
           useFallbackDefaults ? " (fallback)" : "");
 }
 
@@ -90,7 +92,10 @@ void WifiManager::startClient(ConfigManager& config) {
 
     if (WiFi.status() == WL_CONNECTED) {
         connected_ = true;
-        log_i("WiFi connected: IP=%s", WiFi.localIP().toString().c_str());
+        IPAddress staIp = WiFi.localIP();
+        char staIpStr[16];
+        snprintf(staIpStr, sizeof(staIpStr), "%d.%d.%d.%d", staIp[0], staIp[1], staIp[2], staIp[3]);
+        log_i("WiFi connected: IP=%s", staIpStr);
     } else {
         log_w("WiFi connection failed, starting AP as fallback");
         startAP(config, true);  // Use default SSID/PW, not the client SSID
@@ -102,20 +107,6 @@ bool WifiManager::isConnected() const {
         return true;
     }
     return WiFi.status() == WL_CONNECTED;
-}
-
-String WifiManager::getIP() const {
-    if (apMode_) {
-        return WiFi.softAPIP().toString();
-    }
-    return WiFi.localIP().toString();
-}
-
-String WifiManager::getSSID() const {
-    if (apMode_) {
-        return WiFi.softAPSSID();
-    }
-    return WiFi.SSID();
 }
 
 void WifiManager::getIPStr(char* buf, size_t bufLen) const {

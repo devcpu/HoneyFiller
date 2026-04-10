@@ -17,12 +17,13 @@ void BuzzerController::begin() {
     ledcAttachPin(PIN_BUZZER, ledcChannel_);
     ledcWrite(ledcChannel_, 0);  // Off
 
-    patternTimer_ = xTimerCreate(
+    patternTimer_ = xTimerCreateStatic(
         "BuzzerPat",
         pdMS_TO_TICKS(DEFAULT_BUZZER_BEEP_MS),
         pdTRUE,    // Auto-Reload
         this,
-        patternCallback
+        patternCallback,
+        &patternTimerBuf_
     );
 
     log_i("BuzzerController initialized on pin %d, channel %d", PIN_BUZZER, ledcChannel_);

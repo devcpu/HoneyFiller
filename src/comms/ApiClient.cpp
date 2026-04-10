@@ -78,7 +78,7 @@ bool ApiClient::postResult(const FillingResult& result) {
         return false;
     } else {
         snprintf(errorMsg_, sizeof(errorMsg_), "API connection failed");
-        log_w("API POST failed: %s", http.errorToString(httpCode).c_str());
+        log_w("API POST failed: HTTP error %d", httpCode);
         return false;
     }
 }

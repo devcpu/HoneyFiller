@@ -25,20 +25,14 @@ SafetyManager::SafetyManager(ValveServo& servo, Scale& scale,
     , targetWeight_(0.0f)
     , lastWeight_(0.0f)
     , lastWeightChangeMs_(0)
-    , watchdogTimer_(nullptr)
-    , watchdogFed_(true)
-    , safetyEvents_(nullptr) {
+    , watchdogFed_(true) {
 }
 
 bool SafetyManager::begin() {
     instance_ = this;
 
-    // Create event group
-    safetyEvents_ = xEventGroupCreate();
-    if (!safetyEvents_) {
-        log_e("SafetyManager: Failed to create event group");
-        return false;
-    }
+    // Create event group (static allocation)
+    safetyEvents_ = xEventGroupCreateStatic(&safetyEventsBuf_);
 
     // Touch interrupt registered but NOT armed yet — arm after grace period
     // to prevent false triggers from floating pins at boot
@@ -46,19 +40,15 @@ bool SafetyManager::begin() {
     log_i("Panic touch interrupt on pin %d (threshold %d) — arming in 5s",
           PIN_TOUCH_PANIC, DEFAULT_TOUCH_THRESHOLD);
 
-    // Create software watchdog timer
-    watchdogTimer_ = xTimerCreate(
+    // Create software watchdog timer (static allocation)
+    watchdogTimer_ = xTimerCreateStatic(
         "SafetyWDT",
         pdMS_TO_TICKS(DEFAULT_WATCHDOG_TIMEOUT_S * 1000),
         pdTRUE,    // Auto-Reload
         this,
-        watchdogCallback
+        watchdogCallback,
+        &watchdogTimerBuf_
     );
-
-    if (!watchdogTimer_) {
-        log_e("SafetyManager: Failed to create watchdog timer");
-        return false;
-    }
 
     xTimerStart(watchdogTimer_, 0);
 

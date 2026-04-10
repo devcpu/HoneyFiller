@@ -73,6 +73,7 @@ private:
     } data_;
 
     mutable SemaphoreHandle_t mutex_;  ///< Mutex for thread-safe access
+    StaticSemaphore_t mutexBuf_;       ///< Static buffer for mutex_
 
     /**
      * @brief Draw the display contents.

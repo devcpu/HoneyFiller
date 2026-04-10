@@ -11,7 +11,6 @@
 Scale::Scale(ConfigManager& config)
     : hx711_(PIN_HX711_DOUT, PIN_HX711_SCK)
     , config_(config)
-    , dataMutex_(nullptr)
     , currentWeight_(0.0f)
     , rawWeight_(0.0f)
     , stable_(false)
@@ -24,10 +23,7 @@ Scale::Scale(ConfigManager& config)
 }
 
 bool Scale::begin() {
-    dataMutex_ = xSemaphoreCreateMutex();
-    if (!dataMutex_) {
-        return false;
-    }
+    dataMutex_ = xSemaphoreCreateMutexStatic(&dataMutexBuf_);
 
     hx711_.begin();
     hx711_.start(2000, true);  // 2 seconds stabilization, tare

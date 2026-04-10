@@ -10,8 +10,7 @@
 #include <cstring>
 
 bool Display::begin() {
-    mutex_ = xSemaphoreCreateMutex();
-    if (!mutex_) return false;
+    mutex_ = xSemaphoreCreateMutexStatic(&mutexBuf_);
 
     memset(&data_, 0, sizeof(data_));
     data_.mode = OperatingMode::STOPPED;

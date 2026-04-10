@@ -11,6 +11,12 @@
 /// Pre-allocated buffer for HTTP JSON responses (avoids heap fragmentation)
 static char httpResponseBuf_[2048];
 
+/// Format IPAddress into stack buffer without heap allocation (H4 fix)
+static const char* ipToStr(const IPAddress& ip, char* buf, size_t len) {
+    snprintf(buf, len, "%d.%d.%d.%d", ip[0], ip[1], ip[2], ip[3]);
+    return buf;
+}
+
 HoneyWebServer::HoneyWebServer(ConfigManager& config, Scale& scale,
                                  ValveServo& servo, FillingStateMachine& filling,
                                  SafetyManager& safety, SystemInfo& sysinfo,
@@ -132,7 +138,7 @@ void HoneyWebServer::setupApiRoutes() {
     server_.on("/api/wifi/scan", HTTP_POST,
         [this](AsyncWebServerRequest* req) {
             log_i("POST /api/wifi/scan from %s",
-                  req->client()->remoteIP().toString().c_str());
+                  ({static char _ib[16]; ipToStr(req->client()->remoteIP(), _ib, 16);}));
             handleWifiStartScan(req);
         });
 
@@ -300,7 +306,7 @@ void HoneyWebServer::handlePostConfig(AsyncWebServerRequest* request,
     // Reload servo config
     servo_.reloadConfig();
 
-    log_i("Configuration saved from %s", request->client()->remoteIP().toString().c_str());
+    log_i("Configuration saved from %s", ({static char _ib[16]; ipToStr(request->client()->remoteIP(), _ib, 16);}));
     sendOk(request, "Configuration saved");
 }
 
@@ -425,7 +431,7 @@ void HoneyWebServer::handleExpertAdjust(AsyncWebServerRequest* request,
 }
 
 void HoneyWebServer::handleWifiStartScan(AsyncWebServerRequest* request) {
-    log_i("WiFi scan requested from %s", request->client()->remoteIP().toString().c_str());
+    log_i("WiFi scan requested from %s", ({static char _ib[16]; ipToStr(request->client()->remoteIP(), _ib, 16);}));
     wifi_.startScan();
     sendOk(request, "Scan started");
     log_i("WiFi scan response sent");
@@ -513,7 +519,7 @@ void HoneyWebServer::onWebSocketEvent(AsyncWebSocket* server,
     switch (type) {
         case WS_EVT_CONNECT:
             log_i("WS client #%u connected from %s",
-                  client->id(), client->remoteIP().toString().c_str());
+                  client->id(), ({static char _ib[16]; ipToStr(client->remoteIP(), _ib, 16);}));
             break;
         case WS_EVT_DISCONNECT:
             log_i("WS client #%u disconnected", client->id());

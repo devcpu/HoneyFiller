@@ -105,6 +105,7 @@ private:
     HX711_ADC hx711_;               ///< HX711_ADC driver instance
     ConfigManager& config_;         ///< Reference to ConfigManager
     mutable SemaphoreHandle_t dataMutex_;  ///< Mutex for thread-safe access
+    StaticSemaphore_t dataMutexBuf_;       ///< Static buffer for dataMutex_
 
     float currentWeight_;           ///< Smoothed weight (behind mutex)
     float rawWeight_;               ///< Unsmoothed weight (behind mutex)

@@ -29,12 +29,6 @@ public:
     /** @brief Is WiFi connected (client mode) or AP active? */
     bool isConnected() const;
 
-    /** @brief Current IP address as String. */
-    String getIP() const;
-
-    /** @brief Current SSID. */
-    String getSSID() const;
-
     /** @brief Running in AP mode? */
     bool isAPMode() const { return apMode_; }
 

@@ -84,6 +84,12 @@ public:
     void reset();
 
     /**
+     * @brief Set the current fill angle (for angle-based optimization).
+     * @param angle Current servo angle during filling.
+     */
+    void setCurrentFillAngle(int angle) { currentFillAngle_ = angle; }
+
+    /**
      * @brief Safety check: Switch to fine filling immediately?
      *
      * Checks whether the honey is flowing too fast:

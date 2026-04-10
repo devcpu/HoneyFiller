@@ -174,6 +174,8 @@ private:
     uint32_t jarCount_;
     FillingResult lastResult_;
     QueueHandle_t resultQueue_;
+    StaticQueue_t resultQueueBuf_;                                    ///< Static buffer for resultQueue_
+    uint8_t resultQueueStorage_[8 * sizeof(FillingResult)] = {};      ///< Static storage for resultQueue_ items
 
     // --- Manual commands (atomic flags) ---
     volatile bool cmdOpen_;
