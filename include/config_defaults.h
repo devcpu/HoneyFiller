@@ -57,6 +57,10 @@
 #define DEFAULT_BUZZER_BEEP_MS      100     // Single beep duration
 #define DEFAULT_BUZZER_PAUSE_MS     100     // Pause between beeps
 
+// --- LEDC Channel Assignment (central, avoids conflicts) ---
+// ESP32Servo uses channels 0-3 internally
+#define LEDC_CHANNEL_BUZZER          4      // Buzzer PWM
+
 // --- FreeRTOS Task Priorities ---
 #define PRIORITY_SAFETY              22
 #define PRIORITY_SCALE               18

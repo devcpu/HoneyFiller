@@ -8,14 +8,11 @@
 #include "config_defaults.h"
 #include <Arduino.h>
 
-/// LEDC channel for the buzzer (channel 4 to avoid conflicts with servo)
-static constexpr uint8_t BUZZER_LEDC_CHANNEL = 4;
-
 /// LEDC resolution in bits
 static constexpr uint8_t BUZZER_LEDC_RESOLUTION = 8;
 
 void BuzzerController::begin() {
-    ledcChannel_ = BUZZER_LEDC_CHANNEL;
+    ledcChannel_ = LEDC_CHANNEL_BUZZER;
     ledcSetup(ledcChannel_, DEFAULT_BUZZER_FREQ, BUZZER_LEDC_RESOLUTION);
     ledcAttachPin(PIN_BUZZER, ledcChannel_);
     ledcWrite(ledcChannel_, 0);  // Off

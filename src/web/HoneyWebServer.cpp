@@ -8,6 +8,9 @@
 #include "filling/FillingTypes.h"
 #include <Arduino.h>
 
+/// Pre-allocated buffer for HTTP JSON responses (avoids heap fragmentation)
+static char httpResponseBuf_[2048];
+
 HoneyWebServer::HoneyWebServer(ConfigManager& config, Scale& scale,
                                  ValveServo& servo, FillingStateMachine& filling,
                                  SafetyManager& safety, SystemInfo& sysinfo,
@@ -187,6 +190,10 @@ void HoneyWebServer::setupApiRoutes() {
                size_t index, uint8_t* data, size_t len, bool final) {
             handleOtaUpload(req, filename, index, data, len, final);
         });
+
+    // OTA progress polling
+    server_.on("/api/update/progress", HTTP_GET,
+        [this](AsyncWebServerRequest* req) { handleOtaProgress(req); });
 
     log_i("API routes registered");
 }
@@ -470,6 +477,17 @@ void HoneyWebServer::handleOtaUpload(AsyncWebServerRequest* request,
     ota_.handleChunk(data, len, index, total, final);
 }
 
+void HoneyWebServer::handleOtaProgress(AsyncWebServerRequest* request) {
+    int pct = static_cast<int>(ota_.getProgress() * 100.0f);
+    bool active = ota_.isUpdateInProgress();
+    const char* err = ota_.getLastError();
+    int len = snprintf(httpResponseBuf_, sizeof(httpResponseBuf_),
+        "{\"progress\":%d,\"active\":%s,\"error\":\"%s\"}",
+        pct, active ? "true" : "false", err[0] ? err : "");
+    request->send(200, "application/json",
+                  reinterpret_cast<const uint8_t*>(httpResponseBuf_), len);
+}
+
 // ============================================================================
 // WebSocket
 // ============================================================================
@@ -532,20 +550,22 @@ void HoneyWebServer::broadcastStatus() {
 
 void HoneyWebServer::sendJson(AsyncWebServerRequest* request, int code,
                                 JsonDocument& doc) {
-    String response;
-    serializeJson(doc, response);
-    request->send(code, "application/json", response);
+    size_t len = serializeJson(doc, httpResponseBuf_, sizeof(httpResponseBuf_));
+    request->send(code, "application/json",
+                  reinterpret_cast<const uint8_t*>(httpResponseBuf_), len);
 }
 
 void HoneyWebServer::sendError(AsyncWebServerRequest* request, int code,
                                  const char* msg) {
-    JsonDocument doc;
-    doc["error"] = msg;
-    sendJson(request, code, doc);
+    int len = snprintf(httpResponseBuf_, sizeof(httpResponseBuf_),
+                       "{\"error\":\"%s\"}", msg);
+    request->send(code, "application/json",
+                  reinterpret_cast<const uint8_t*>(httpResponseBuf_), len);
 }
 
 void HoneyWebServer::sendOk(AsyncWebServerRequest* request, const char* msg) {
-    JsonDocument doc;
-    doc["status"] = msg;
-    sendJson(request, 200, doc);
+    int len = snprintf(httpResponseBuf_, sizeof(httpResponseBuf_),
+                       "{\"status\":\"%s\"}", msg);
+    request->send(200, "application/json",
+                  reinterpret_cast<const uint8_t*>(httpResponseBuf_), len);
 }

@@ -71,9 +71,9 @@ ConsistencyProfile SmartFilling::analyzeConsistency() const {
         return profile;
     }
 
-    // Calculate flow rate from the last available samples
+    // Calculate flow rate from recent samples (sliding window)
+    float recentRate = getRecentFlowRate(3);
     int lastIdx = flowSampleCount_ - 1;
-    float deltaWeight = flowSamples_[lastIdx].weightG - flowSamples_[0].weightG;
     float deltaTimeS = (flowSamples_[lastIdx].elapsedMs - flowSamples_[0].elapsedMs) / 1000.0f;
 
     if (deltaTimeS < 0.1f) {
@@ -81,7 +81,7 @@ ConsistencyProfile SmartFilling::analyzeConsistency() const {
         return profile;
     }
 
-    profile.flowRateGPerSec = deltaWeight / deltaTimeS;
+    profile.flowRateGPerSec = recentRate;
 
     // Angle optimization for target fill time
     float targetWeight = config_.getTargetWeight();
@@ -161,15 +161,23 @@ int SmartFilling::suggestFillAngle(float targetTimeS) const {
     return suggested;
 }
 
-float SmartFilling::getCurrentFlowRate() const {
+float SmartFilling::getRecentFlowRate(int windowSize) const {
     if (flowSampleCount_ < 2) return 0.0f;
 
+    // Use the last windowSize samples for a recent flow rate
     int lastIdx = flowSampleCount_ - 1;
-    float deltaWeight = flowSamples_[lastIdx].weightG - flowSamples_[0].weightG;
-    float deltaTimeS = (flowSamples_[lastIdx].elapsedMs - flowSamples_[0].elapsedMs) / 1000.0f;
+    int firstIdx = lastIdx - windowSize;
+    if (firstIdx < 0) firstIdx = 0;
+
+    float deltaWeight = flowSamples_[lastIdx].weightG - flowSamples_[firstIdx].weightG;
+    float deltaTimeS = (flowSamples_[lastIdx].elapsedMs - flowSamples_[firstIdx].elapsedMs) / 1000.0f;
 
     if (deltaTimeS < 0.1f) return 0.0f;
     return deltaWeight / deltaTimeS;
+}
+
+float SmartFilling::getCurrentFlowRate() const {
+    return getRecentFlowRate(3);
 }
 
 float SmartFilling::clampDrip(float drip, float targetWeight) const {

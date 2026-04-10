@@ -68,6 +68,7 @@ private:
     void handleExpertAdjust(AsyncWebServerRequest* request, JsonVariant& json);
     void handleWifiStartScan(AsyncWebServerRequest* request);
     void handleWifiScanResults(AsyncWebServerRequest* request);
+    void handleOtaProgress(AsyncWebServerRequest* request);
 
     // --- OTA upload handler ---
     void handleOtaUpload(AsyncWebServerRequest* request, const String& filename,

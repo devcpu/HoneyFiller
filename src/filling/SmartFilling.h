@@ -105,7 +105,14 @@ public:
     int suggestFillAngle(float targetTimeS = 15.0f) const;
 
     /**
-     * @brief Current flow rate in g/s (from the latest samples).
+     * @brief Recent flow rate in g/s using a sliding window.
+     * @param windowSize Number of samples to consider (default: 3).
+     * @return Flow rate, or 0 if insufficient data.
+     */
+    float getRecentFlowRate(int windowSize = 3) const;
+
+    /**
+     * @brief Current flow rate in g/s (shorthand for getRecentFlowRate(3)).
      * @return Flow rate, or 0 if insufficient data.
      */
     float getCurrentFlowRate() const;
