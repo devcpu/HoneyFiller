@@ -77,12 +77,13 @@ def collect_files(data_dir):
 
 
 def compute_hash(files):
-    """Hash ueber alle Quelldateien berechnen (fuer Change-Detection)."""
+    """Hash over all source file contents (not mtime — git checkout preserves mtime)."""
     h = hashlib.md5()
     for _rel, filepath in files:
         h.update(filepath.encode())
         try:
-            h.update(str(os.path.getmtime(filepath)).encode())
+            with open(filepath, "rb") as f:
+                h.update(f.read())
         except OSError:
             pass
     return h.hexdigest()
