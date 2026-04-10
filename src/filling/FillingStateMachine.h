@@ -180,4 +180,8 @@ private:
     volatile bool cmdFine_;
     volatile bool cmdClose_;
     volatile bool cmdBook_;
+
+    // --- Entry-action flags (Finding #5: moved from static locals) ---
+    bool fineEntered_ = false;
+    bool completeSignaled_ = false;
 };

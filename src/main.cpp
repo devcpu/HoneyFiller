@@ -345,46 +345,61 @@ void setup() {
     mqttClient.begin();
     apiClient.begin();
 
-    // 11. Confirm OTA boot (system running stable)
-    otaManager.confirmBoot();
+    // --- Start FreeRTOS tasks (with error checking, Finding #4) ---
+    TaskHandle_t h;
 
-    // --- Start FreeRTOS tasks ---
-    xTaskCreateStaticPinnedToCore(safetyTask, "Safety",
+    h = xTaskCreateStaticPinnedToCore(safetyTask, "Safety",
         sizeof(safetyTaskStack)/sizeof(StackType_t), nullptr,
         PRIORITY_SAFETY, safetyTaskStack, &safetyTaskTCB, 0);
+    configASSERT(h != nullptr);
 
-    xTaskCreateStaticPinnedToCore(scaleTask, "Scale",
+    h = xTaskCreateStaticPinnedToCore(scaleTask, "Scale",
         sizeof(scaleTaskStack)/sizeof(StackType_t), nullptr,
         PRIORITY_SCALE, scaleTaskStack, &scaleTaskTCB, 1);
+    configASSERT(h != nullptr);
 
-    xTaskCreateStaticPinnedToCore(fillingTask, "Filling",
+    h = xTaskCreateStaticPinnedToCore(fillingTask, "Filling",
         sizeof(fillingTaskStack)/sizeof(StackType_t), nullptr,
         PRIORITY_FILLING, fillingTaskStack, &fillingTaskTCB, 1);
+    configASSERT(h != nullptr);
 
-    xTaskCreateStaticPinnedToCore(inputTask, "Input",
+    h = xTaskCreateStaticPinnedToCore(inputTask, "Input",
         sizeof(inputTaskStack)/sizeof(StackType_t), nullptr,
         PRIORITY_INPUT, inputTaskStack, &inputTaskTCB, 0);
+    configASSERT(h != nullptr);
 
-    xTaskCreateStaticPinnedToCore(displayTask, "Display",
+    h = xTaskCreateStaticPinnedToCore(displayTask, "Display",
         sizeof(displayTaskStack)/sizeof(StackType_t), nullptr,
         PRIORITY_DISPLAY, displayTaskStack, &displayTaskTCB, 0);
+    configASSERT(h != nullptr);
 
-    xTaskCreateStaticPinnedToCore(wsBroadcastTask, "WsBcast",
+    h = xTaskCreateStaticPinnedToCore(wsBroadcastTask, "WsBcast",
         sizeof(wsBroadcastTaskStack)/sizeof(StackType_t), nullptr,
         PRIORITY_WS_BROADCAST, wsBroadcastTaskStack, &wsBroadcastTaskTCB, 0);
+    configASSERT(h != nullptr);
 
-    xTaskCreateStaticPinnedToCore(commsTask, "Comms",
+    h = xTaskCreateStaticPinnedToCore(commsTask, "Comms",
         sizeof(commsTaskStack)/sizeof(StackType_t), nullptr,
         PRIORITY_COMMS, commsTaskStack, &commsTaskTCB, 0);
+    configASSERT(h != nullptr);
 
-    xTaskCreateStaticPinnedToCore(serialTask, "Serial",
+    h = xTaskCreateStaticPinnedToCore(serialTask, "Serial",
         sizeof(serialTaskStack)/sizeof(StackType_t), nullptr,
-        2, serialTaskStack, &serialTaskTCB, 0);  // Prio 2, below CommsTask
+        2, serialTaskStack, &serialTaskTCB, 0);
+    configASSERT(h != nullptr);
 
-    Serial.printf("System ready. %d tasks started. Free heap: %u\n",
-                  8, ESP.getFreeHeap());
+    Serial.printf("System ready. 8 tasks started. Free heap: %u\n", ESP.getFreeHeap());
+    // OTA boot confirmed in loop() after 10s grace period (Finding #3)
 }
 
+/// OTA boot confirmed after 10s grace period (Finding #3)
+static bool otaBootConfirmed_ = false;
+
 void loop() {
+    // Confirm OTA only after system has been stable for 10 seconds
+    if (!otaBootConfirmed_ && millis() > 10000) {
+        otaManager.confirmBoot();
+        otaBootConfirmed_ = true;
+    }
     vTaskDelay(pdMS_TO_TICKS(1000));
 }

@@ -56,10 +56,11 @@ public:
 
     /**
      * @brief Check whether the scale is stable.
-     * @param toleranceG Tolerance in grams (default: 0.5g).
-     * @return true if weight is stable within tolerance.
+     *
+     * Stability is determined internally using DEFAULT_SCALE_STABLE_TOL.
+     * @return true if weight has been within tolerance for DEFAULT_SCALE_STABLE_MS.
      */
-    bool isStable(float toleranceG = 0.5f) const;
+    bool isStable() const;
 
     /**
      * @brief Check whether the HX711 is operational.

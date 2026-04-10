@@ -9,7 +9,10 @@
       "Read(//home/janusz/.platformio/platforms/espressif32/**)",
       "Read(//home/janusz/.platformio/**)",
       "Bash(python3 /home/janusz/.platformio/packages/tool-esptoolpy/esptool.py version)",
-      "Bash(/home/janusz/.platformio/packages/tool-esptoolpy/esptool.py --version)"
+      "Bash(/home/janusz/.platformio/packages/tool-esptoolpy/esptool.py --version)",
+      "Bash(awk '{print $NF}')",
+      "Bash(wc:*)",
+      "Bash(python3:*)"
     ]
   }
 }

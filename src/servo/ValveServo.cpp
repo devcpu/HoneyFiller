@@ -21,7 +21,11 @@ ValveServo::ValveServo(ConfigManager& config)
 bool ValveServo::begin() {
     reloadConfig();
 
-    servo_.attach(PIN_SERVO, 500, 2400);  // 500-2400us pulse width
+    int ch = servo_.attach(PIN_SERVO, 500, 2400);  // 500-2400us pulse width
+    if (ch == 0) {
+        log_e("ValveServo: failed to attach on pin %d", PIN_SERVO);
+        return false;
+    }
     close();
 
     log_i("ValveServo initialized on pin %d, range %d-%d",

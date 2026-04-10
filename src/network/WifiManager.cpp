@@ -76,9 +76,15 @@ void WifiManager::startClient(ConfigManager& config) {
 
     // Wait up to 15 seconds for connection
     uint32_t startMs = millis();
+    int retries = 0;
     while (WiFi.status() != WL_CONNECTED && (millis() - startMs) < 15000) {
         delay(500);
-        Serial.print(".");
+        retries++;
+        if (retries % 6 == 0) {
+            log_i("WiFi connecting... (%ds)", retries / 2);
+        } else {
+            Serial.print(".");
+        }
     }
     Serial.println();
 

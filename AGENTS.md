@@ -27,7 +27,7 @@ with Arduino framework (espressif32@6.13.0, C++17).
 | BuzzerController | src/output/ | LEDC PWM buzzer, beep patterns |
 | WifiManager | src/network/ | AP/client mode, DHCP/static, fallback to AP |
 | Display | src/display/ | SSD1309 OLED via U8g2, shows IP/weight/mode/status |
-| HoneyWebServer | src/web/ | AsyncWebServer + WebSocket + REST API (15 endpoints) |
+| HoneyWebServer | src/web/ | AsyncWebServer + WebSocket + REST API (17 endpoints) |
 | MqttClient | src/comms/ | PubSubClient wrapper, TLS, auto-reconnect |
 | ApiClient | src/comms/ | HTTPClient POST, TLS, Basic/Bearer auth |
 | OtaManager | src/ota/ | Chunked upload, 30s auto-rollback |

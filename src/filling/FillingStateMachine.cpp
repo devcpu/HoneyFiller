@@ -237,10 +237,9 @@ void FillingStateMachine::processFillingMain() {
 
 void FillingStateMachine::processFillingFine() {
     // On entry: switch to fine fill angle
-    static bool fineEntered = false;
-    if (!fineEntered) {
+    if (!fineEntered_) {
         servo_.openFine();
-        fineEntered = true;
+        fineEntered_ = true;
         log_i("Fine fill at %.1f g", scale_.getWeightGrams());
     }
 
@@ -248,7 +247,7 @@ void FillingStateMachine::processFillingFine() {
 
     // Cutoff reached? Close valve
     if (weight >= cutoffWeight_) {
-        fineEntered = false;
+        fineEntered_ = false;
         transitionTo(FillingState::CLOSING);
         return;
     }
@@ -263,7 +262,7 @@ void FillingStateMachine::processFillingFine() {
     // Manual commands
     if (cmdClose_) {
         cmdClose_ = false;
-        fineEntered = false;
+        fineEntered_ = false;
         transitionTo(FillingState::CLOSING);
         return;
     }
@@ -329,24 +328,18 @@ void FillingStateMachine::processCooldown() {
 
 void FillingStateMachine::processComplete() {
     // On entry: signal completion
-    static bool signaled = false;
-    if (!signaled) {
+    if (!completeSignaled_) {
         buzzer_.beepComplete();
         leds_.setGreen(true);
-        signaled = true;
+        completeSignaled_ = true;
     }
-
-    // Wait until jar is removed
-    float grossWeight = scale_.getRawWeightGrams() + config_.getEmptyGlassWeight();
-    (void)grossWeight;
 
     // Jar removal: weight drops significantly
     float weight = scale_.getWeightGrams();
     float expectedWeight = lastResult_.actualWeight;
 
     if (weight < (expectedWeight * 0.5f)) {
-        signaled = false;
-        transitionTo(FillingState::GLASS_REMOVED);
+        transitionTo(FillingState::GLASS_REMOVED);  // transitionTo resets completeSignaled_
     }
 
     // Manual booking
@@ -387,6 +380,10 @@ void FillingStateMachine::processPanic() {
 
 void FillingStateMachine::transitionTo(FillingState newState) {
     if (state_ == newState) return;
+
+    // Reset entry-action flags on any state transition (Finding #5)
+    fineEntered_ = false;
+    completeSignaled_ = false;
 
     log_i("State: %d -> %d", static_cast<int>(state_), static_cast<int>(newState));
     state_ = newState;

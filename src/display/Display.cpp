@@ -38,21 +38,21 @@ void Display::taskLoop() {
 }
 
 void Display::setWeight(float weightG) {
-    if (xSemaphoreTake(mutex_, pdMS_TO_TICKS(5)) == pdTRUE) {
+    if (xSemaphoreTake(mutex_, pdMS_TO_TICKS(50)) == pdTRUE) {
         data_.weight = weightG;
         xSemaphoreGive(mutex_);
     }
 }
 
 void Display::setMode(OperatingMode mode) {
-    if (xSemaphoreTake(mutex_, pdMS_TO_TICKS(5)) == pdTRUE) {
+    if (xSemaphoreTake(mutex_, pdMS_TO_TICKS(50)) == pdTRUE) {
         data_.mode = mode;
         xSemaphoreGive(mutex_);
     }
 }
 
 void Display::setIP(const char* ip) {
-    if (xSemaphoreTake(mutex_, pdMS_TO_TICKS(5)) == pdTRUE) {
+    if (xSemaphoreTake(mutex_, pdMS_TO_TICKS(50)) == pdTRUE) {
         strncpy(data_.ip, ip, sizeof(data_.ip) - 1);
         data_.ip[sizeof(data_.ip) - 1] = '\0';
         xSemaphoreGive(mutex_);
@@ -60,7 +60,7 @@ void Display::setIP(const char* ip) {
 }
 
 void Display::setError(const char* msg) {
-    if (xSemaphoreTake(mutex_, pdMS_TO_TICKS(5)) == pdTRUE) {
+    if (xSemaphoreTake(mutex_, pdMS_TO_TICKS(50)) == pdTRUE) {
         strncpy(data_.error, msg, sizeof(data_.error) - 1);
         data_.error[sizeof(data_.error) - 1] = '\0';
         xSemaphoreGive(mutex_);
@@ -68,21 +68,21 @@ void Display::setError(const char* msg) {
 }
 
 void Display::setProgress(float pct) {
-    if (xSemaphoreTake(mutex_, pdMS_TO_TICKS(5)) == pdTRUE) {
+    if (xSemaphoreTake(mutex_, pdMS_TO_TICKS(50)) == pdTRUE) {
         data_.progress = pct;
         xSemaphoreGive(mutex_);
     }
 }
 
 void Display::setJarCount(uint32_t count) {
-    if (xSemaphoreTake(mutex_, pdMS_TO_TICKS(5)) == pdTRUE) {
+    if (xSemaphoreTake(mutex_, pdMS_TO_TICKS(50)) == pdTRUE) {
         data_.jarCount = count;
         xSemaphoreGive(mutex_);
     }
 }
 
 void Display::setFillingState(FillingState state) {
-    if (xSemaphoreTake(mutex_, pdMS_TO_TICKS(5)) == pdTRUE) {
+    if (xSemaphoreTake(mutex_, pdMS_TO_TICKS(50)) == pdTRUE) {
         data_.fillingState = state;
         xSemaphoreGive(mutex_);
     }

@@ -105,6 +105,8 @@ float Scale::getWeightGrams() const {
     if (xSemaphoreTake(dataMutex_, pdMS_TO_TICKS(10)) == pdTRUE) {
         w = currentWeight_;
         xSemaphoreGive(dataMutex_);
+    } else {
+        log_w("Scale: mutex timeout in getWeightGrams()");
     }
     return w;
 }
@@ -114,16 +116,19 @@ float Scale::getRawWeightGrams() const {
     if (xSemaphoreTake(dataMutex_, pdMS_TO_TICKS(10)) == pdTRUE) {
         w = rawWeight_;
         xSemaphoreGive(dataMutex_);
+    } else {
+        log_w("Scale: mutex timeout in getRawWeightGrams()");
     }
     return w;
 }
 
-bool Scale::isStable(float toleranceG) const {
-    (void)toleranceG;  // Tolerance is applied in taskLoop via DEFAULT_SCALE_STABLE_TOL
+bool Scale::isStable() const {
     bool s = false;
     if (xSemaphoreTake(dataMutex_, pdMS_TO_TICKS(10)) == pdTRUE) {
         s = stable_;
         xSemaphoreGive(dataMutex_);
+    } else {
+        log_w("Scale: mutex timeout in isStable()");
     }
     return s;
 }

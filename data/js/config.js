@@ -18,12 +18,16 @@ function loadConfig(){
   });
 }
 
+// Password fields: only send if user typed something (non-empty)
+var PASSWORD_FIELDS=['password','mqttPassword','apiToken'];
+
 function saveConfig(e){
   e.preventDefault();
   var data={};
   FIELDS.forEach(function(f){
     var el=document.getElementById(f);if(!el)return;
     if(CHECKBOXES.indexOf(f)>=0)data[f]=el.checked;
+    else if(PASSWORD_FIELDS.indexOf(f)>=0){if(el.value!=='')data[f]=el.value}
     else if(el.type==='number')data[f]=el.value===''?0:Number(el.value);
     else data[f]=el.value;
   });
