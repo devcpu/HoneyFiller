@@ -66,6 +66,11 @@ public:
     int getScanResultCount() const;
 
     /**
+     * @brief Mark scan as complete (reset scanActive flag for next scan).
+     */
+    void scanDone();
+
+    /**
      * @brief Get scan result for a specific network.
      * @param index Network index (0-based).
      * @param ssid Output: SSID (buffer must be at least 33 bytes).

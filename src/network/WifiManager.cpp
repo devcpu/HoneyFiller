@@ -114,9 +114,10 @@ void WifiManager::getIPStr(char* buf, size_t bufLen) const {
 }
 
 void WifiManager::startScan() {
-    if (scanActive_) return;
-
+    // Clean up previous scan results
+    WiFi.scanDelete();
     scanActive_ = true;
+
     // async=true: returns immediately, scan runs in background
     WiFi.scanNetworks(true);
     log_i("WiFi async scan started");
@@ -127,6 +128,10 @@ bool WifiManager::isScanComplete() const {
     int16_t result = WiFi.scanComplete();
     // WIFI_SCAN_RUNNING = -1, WIFI_SCAN_FAILED = -2, >= 0 = done
     return result >= 0 || result == WIFI_SCAN_FAILED;
+}
+
+void WifiManager::scanDone() {
+    scanActive_ = false;
 }
 
 int WifiManager::getScanResultCount() const {

@@ -47,7 +47,8 @@ void HoneyWebServer::setupStaticRoutes() {
             AsyncWebServerResponse* response = request->beginResponse(
                 200, f.contentType, f.data, f.length);
             response->addHeader("Content-Encoding", "gzip");
-            response->addHeader("Cache-Control", "max-age=86400");
+            response->addHeader("Cache-Control", "no-cache, must-revalidate");
+            response->addHeader("ETag", GIT_HASH);
             request->send(response);
         });
     }
@@ -415,6 +416,10 @@ void HoneyWebServer::handleWifiScanResults(AsyncWebServerRequest* request) {
         net["rssi"] = rssi;
         net["enc"] = (encType != WIFI_AUTH_OPEN);
     }
+
+    // Reset scan state so next scan can start
+    wifi_.scanDone();
+    log_i("WiFi scan: %d networks returned", count);
 
     sendJson(request, 200, doc);
 }
