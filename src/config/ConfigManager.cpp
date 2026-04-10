@@ -8,8 +8,9 @@
 #include <Arduino.h>
 #include <cstring>
 
-/// Log warning if NVS write returns 0 bytes (Finding #19)
-#define NVS_CHECK(call, key) do { if ((call) == 0) log_w("NVS write failed: %s", key); } while(0)
+/// Log warning if NVS write fails. putString returns 0 for empty strings (not an error).
+#define NVS_CHECK_NUM(call, key) do { if ((call) == 0) log_w("NVS write failed: %s", key); } while(0)
+#define NVS_CHECK_STR(call, key) (call)
 
 static const char* NVS_NAMESPACE = "honeycfg";
 
@@ -167,142 +168,142 @@ void ConfigManager::loadFromNVS() {
 
 void ConfigManager::setAPMode(bool ap) {
     cfg_.apMode = ap;
-    NVS_CHECK(prefs_.putBool("apMode", ap), "apMode");
+    NVS_CHECK_NUM(prefs_.putBool("apMode", ap), "apMode");
 }
 
 void ConfigManager::setSSID(const char* ssid) {
     strncpy(cfg_.ssid, ssid, sizeof(cfg_.ssid) - 1);
     cfg_.ssid[sizeof(cfg_.ssid) - 1] = '\0';
-    NVS_CHECK(prefs_.putString("ssid", cfg_.ssid), "ssid");
+    NVS_CHECK_STR(prefs_.putString("ssid", cfg_.ssid), "ssid");
 }
 
 void ConfigManager::setPassword(const char* password) {
     strncpy(cfg_.password, password, sizeof(cfg_.password) - 1);
     cfg_.password[sizeof(cfg_.password) - 1] = '\0';
-    NVS_CHECK(prefs_.putString("password", cfg_.password), "password");
+    NVS_CHECK_STR(prefs_.putString("password", cfg_.password), "password");
 }
 
 void ConfigManager::setDHCP(bool dhcp) {
     cfg_.dhcp = dhcp;
-    NVS_CHECK(prefs_.putBool("dhcp", dhcp), "dhcp");
+    NVS_CHECK_NUM(prefs_.putBool("dhcp", dhcp), "dhcp");
 }
 
 void ConfigManager::setIP(uint32_t ip) {
     cfg_.ip = ip;
-    NVS_CHECK(prefs_.putUInt("ip", ip), "ip");
+    NVS_CHECK_NUM(prefs_.putUInt("ip", ip), "ip");
 }
 
 void ConfigManager::setGateway(uint32_t gw) {
     cfg_.gateway = gw;
-    NVS_CHECK(prefs_.putUInt("gateway", gw), "gateway");
+    NVS_CHECK_NUM(prefs_.putUInt("gateway", gw), "gateway");
 }
 
 void ConfigManager::setSubnet(uint32_t subnet) {
     cfg_.subnet = subnet;
-    NVS_CHECK(prefs_.putUInt("subnet", subnet), "subnet");
+    NVS_CHECK_NUM(prefs_.putUInt("subnet", subnet), "subnet");
 }
 
 void ConfigManager::setDNS(uint32_t dns) {
     cfg_.dns = dns;
-    NVS_CHECK(prefs_.putUInt("dns", dns), "dns");
+    NVS_CHECK_NUM(prefs_.putUInt("dns", dns), "dns");
 }
 
 // --- MQTT Setters ---
 
 void ConfigManager::setMqttEnabled(bool enabled) {
     cfg_.mqttEnabled = enabled;
-    NVS_CHECK(prefs_.putBool("mqttEn", enabled), "mqttEn");
+    NVS_CHECK_NUM(prefs_.putBool("mqttEn", enabled), "mqttEn");
 }
 
 void ConfigManager::setMqttTLS(bool tls) {
     cfg_.mqttTLS = tls;
-    NVS_CHECK(prefs_.putBool("mqttTLS", tls), "mqttTLS");
+    NVS_CHECK_NUM(prefs_.putBool("mqttTLS", tls), "mqttTLS");
 }
 
 void ConfigManager::setMqttServer(const char* server) {
     strncpy(cfg_.mqttServer, server, sizeof(cfg_.mqttServer) - 1);
     cfg_.mqttServer[sizeof(cfg_.mqttServer) - 1] = '\0';
-    NVS_CHECK(prefs_.putString("mqttSrv", cfg_.mqttServer), "mqttSrv");
+    NVS_CHECK_STR(prefs_.putString("mqttSrv", cfg_.mqttServer), "mqttSrv");
 }
 
 void ConfigManager::setMqttPort(uint16_t port) {
     cfg_.mqttPort = port;
-    NVS_CHECK(prefs_.putUShort("mqttPort", port), "mqttPort");
+    NVS_CHECK_NUM(prefs_.putUShort("mqttPort", port), "mqttPort");
 }
 
 void ConfigManager::setMqttUser(const char* user) {
     strncpy(cfg_.mqttUser, user, sizeof(cfg_.mqttUser) - 1);
     cfg_.mqttUser[sizeof(cfg_.mqttUser) - 1] = '\0';
-    NVS_CHECK(prefs_.putString("mqttUser", cfg_.mqttUser), "mqttUser");
+    NVS_CHECK_STR(prefs_.putString("mqttUser", cfg_.mqttUser), "mqttUser");
 }
 
 void ConfigManager::setMqttPassword(const char* password) {
     strncpy(cfg_.mqttPassword, password, sizeof(cfg_.mqttPassword) - 1);
     cfg_.mqttPassword[sizeof(cfg_.mqttPassword) - 1] = '\0';
-    NVS_CHECK(prefs_.putString("mqttPass", cfg_.mqttPassword), "mqttPass");
+    NVS_CHECK_STR(prefs_.putString("mqttPass", cfg_.mqttPassword), "mqttPass");
 }
 
 void ConfigManager::setMqttTopic(const char* topic) {
     strncpy(cfg_.mqttTopic, topic, sizeof(cfg_.mqttTopic) - 1);
     cfg_.mqttTopic[sizeof(cfg_.mqttTopic) - 1] = '\0';
-    NVS_CHECK(prefs_.putString("mqttTopic", cfg_.mqttTopic), "mqttTopic");
+    NVS_CHECK_STR(prefs_.putString("mqttTopic", cfg_.mqttTopic), "mqttTopic");
 }
 
 // --- API Setters ---
 
 void ConfigManager::setApiEnabled(bool enabled) {
     cfg_.apiEnabled = enabled;
-    NVS_CHECK(prefs_.putBool("apiEn", enabled), "apiEn");
+    NVS_CHECK_NUM(prefs_.putBool("apiEn", enabled), "apiEn");
 }
 
 void ConfigManager::setApiTLS(bool tls) {
     cfg_.apiTLS = tls;
-    NVS_CHECK(prefs_.putBool("apiTLS", tls), "apiTLS");
+    NVS_CHECK_NUM(prefs_.putBool("apiTLS", tls), "apiTLS");
 }
 
 void ConfigManager::setApiEndpoint(const char* endpoint) {
     strncpy(cfg_.apiEndpoint, endpoint, sizeof(cfg_.apiEndpoint) - 1);
     cfg_.apiEndpoint[sizeof(cfg_.apiEndpoint) - 1] = '\0';
-    NVS_CHECK(prefs_.putString("apiEP", cfg_.apiEndpoint), "apiEP");
+    NVS_CHECK_STR(prefs_.putString("apiEP", cfg_.apiEndpoint), "apiEP");
 }
 
 void ConfigManager::setApiUser(const char* user) {
     strncpy(cfg_.apiUser, user, sizeof(cfg_.apiUser) - 1);
     cfg_.apiUser[sizeof(cfg_.apiUser) - 1] = '\0';
-    NVS_CHECK(prefs_.putString("apiUser", cfg_.apiUser), "apiUser");
+    NVS_CHECK_STR(prefs_.putString("apiUser", cfg_.apiUser), "apiUser");
 }
 
 void ConfigManager::setApiToken(const char* token) {
     strncpy(cfg_.apiToken, token, sizeof(cfg_.apiToken) - 1);
     cfg_.apiToken[sizeof(cfg_.apiToken) - 1] = '\0';
-    NVS_CHECK(prefs_.putString("apiToken", cfg_.apiToken), "apiToken");
+    NVS_CHECK_STR(prefs_.putString("apiToken", cfg_.apiToken), "apiToken");
 }
 
 // --- Servo Setters (with bounds validation) ---
 
 void ConfigManager::setServoMin(int angle) {
     cfg_.servoMin = constrain(angle, 0, 180);
-    NVS_CHECK(prefs_.putInt("srvMin", cfg_.servoMin), "srvMin");
+    NVS_CHECK_NUM(prefs_.putInt("srvMin", cfg_.servoMin), "srvMin");
 }
 
 void ConfigManager::setServoMax(int angle) {
     cfg_.servoMax = constrain(angle, 0, 180);
-    NVS_CHECK(prefs_.putInt("srvMax", cfg_.servoMax), "srvMax");
+    NVS_CHECK_NUM(prefs_.putInt("srvMax", cfg_.servoMax), "srvMax");
 }
 
 void ConfigManager::setFillAngleMax(int angle) {
     cfg_.fillAngleMax = constrain(angle, 0, 180);
-    NVS_CHECK(prefs_.putInt("fillMax", cfg_.fillAngleMax), "fillMax");
+    NVS_CHECK_NUM(prefs_.putInt("fillMax", cfg_.fillAngleMax), "fillMax");
 }
 
 void ConfigManager::setFillAngleMin(int angle) {
     cfg_.fillAngleMin = constrain(angle, 0, 180);
-    NVS_CHECK(prefs_.putInt("fillMin", cfg_.fillAngleMin), "fillMin");
+    NVS_CHECK_NUM(prefs_.putInt("fillMin", cfg_.fillAngleMin), "fillMin");
 }
 
 void ConfigManager::setFineAngle(int angle) {
     cfg_.fineAngle = constrain(angle, 0, 180);
-    NVS_CHECK(prefs_.putInt("fineAng", cfg_.fineAngle), "fineAng");
+    NVS_CHECK_NUM(prefs_.putInt("fineAng", cfg_.fineAngle), "fineAng");
 }
 
 // --- Filling Setters (with bounds validation) ---
@@ -311,28 +312,28 @@ void ConfigManager::setTargetWeight(float weight) {
     if (weight < 1.0f) weight = 1.0f;
     if (weight > 10000.0f) weight = 10000.0f;
     cfg_.targetWeight = weight;
-    NVS_CHECK(prefs_.putFloat("targetW", weight), "targetW");
+    NVS_CHECK_NUM(prefs_.putFloat("targetW", weight), "targetW");
 }
 
 void ConfigManager::setEmptyGlassWeight(float weight) {
     if (weight < 0.0f) weight = 0.0f;
     if (weight > 5000.0f) weight = 5000.0f;
     cfg_.emptyGlassWeight = weight;
-    NVS_CHECK(prefs_.putFloat("emptyW", weight), "emptyW");
+    NVS_CHECK_NUM(prefs_.putFloat("emptyW", weight), "emptyW");
 }
 
 void ConfigManager::setGlassTolerance(float tolerance) {
     if (tolerance < 0.0f) tolerance = 0.0f;
     if (tolerance > 500.0f) tolerance = 500.0f;
     cfg_.glassTolerance = tolerance;
-    NVS_CHECK(prefs_.putFloat("glassTol", tolerance), "glassTol");
+    NVS_CHECK_NUM(prefs_.putFloat("glassTol", tolerance), "glassTol");
 }
 
 void ConfigManager::setFineThresholdPct(float pct) {
     if (pct < 0.5f) pct = 0.5f;
     if (pct > 0.99f) pct = 0.99f;
     cfg_.fineThresholdPct = pct;
-    NVS_CHECK(prefs_.putFloat("finePct", pct), "finePct");
+    NVS_CHECK_NUM(prefs_.putFloat("finePct", pct), "finePct");
 }
 
 // --- Batch Setters ---
@@ -340,40 +341,40 @@ void ConfigManager::setFineThresholdPct(float pct) {
 void ConfigManager::setBatchNumber(const char* batch) {
     strncpy(cfg_.batchNumber, batch, sizeof(cfg_.batchNumber) - 1);
     cfg_.batchNumber[sizeof(cfg_.batchNumber) - 1] = '\0';
-    NVS_CHECK(prefs_.putString("batch", cfg_.batchNumber), "batch");
+    NVS_CHECK_STR(prefs_.putString("batch", cfg_.batchNumber), "batch");
 }
 
 void ConfigManager::setFillDate(const char* date) {
     strncpy(cfg_.fillDate, date, sizeof(cfg_.fillDate) - 1);
     cfg_.fillDate[sizeof(cfg_.fillDate) - 1] = '\0';
-    NVS_CHECK(prefs_.putString("fillDate", cfg_.fillDate), "fillDate");
+    NVS_CHECK_STR(prefs_.putString("fillDate", cfg_.fillDate), "fillDate");
 }
 
 void ConfigManager::setHoneyType(const char* type) {
     strncpy(cfg_.honeyType, type, sizeof(cfg_.honeyType) - 1);
     cfg_.honeyType[sizeof(cfg_.honeyType) - 1] = '\0';
-    NVS_CHECK(prefs_.putString("honeyType", cfg_.honeyType), "honeyType");
+    NVS_CHECK_STR(prefs_.putString("honeyType", cfg_.honeyType), "honeyType");
 }
 
 void ConfigManager::setHarvestDate(const char* date) {
     strncpy(cfg_.harvestDate, date, sizeof(cfg_.harvestDate) - 1);
     cfg_.harvestDate[sizeof(cfg_.harvestDate) - 1] = '\0';
-    NVS_CHECK(prefs_.putString("harvest", cfg_.harvestDate), "harvest");
+    NVS_CHECK_STR(prefs_.putString("harvest", cfg_.harvestDate), "harvest");
 }
 
 void ConfigManager::setBucketNumber(uint32_t num) {
     cfg_.bucketNumber = num;
-    NVS_CHECK(prefs_.putUInt("bucketNr", num), "bucketNr");
+    NVS_CHECK_NUM(prefs_.putUInt("bucketNr", num), "bucketNr");
 }
 
 // --- Scale Setters ---
 
 void ConfigManager::setCalibrationFactor(float factor) {
     cfg_.calibrationFactor = factor;
-    NVS_CHECK(prefs_.putFloat("calFact", factor), "calFact");
+    NVS_CHECK_NUM(prefs_.putFloat("calFact", factor), "calFact");
 }
 
 void ConfigManager::setTareOffset(long offset) {
     cfg_.tareOffset = offset;
-    NVS_CHECK(prefs_.putLong("tareOff", offset), "tareOff");
+    NVS_CHECK_NUM(prefs_.putLong("tareOff", offset), "tareOff");
 }
