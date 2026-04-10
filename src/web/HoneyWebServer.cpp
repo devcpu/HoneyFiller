@@ -141,44 +141,37 @@ void HoneyWebServer::setupApiRoutes() {
             handleWifiStartScan(req);
         });
 
-    // --- POST routes WITH JSON body (AsyncCallbackJsonWebHandler) ---
-    // These use the proper ESPAsyncWebServer JSON handler that
-    // collects the body, parses JSON, and delivers it in one callback.
-
-    auto* cfgHandler = new AsyncCallbackJsonWebHandler("/api/config",
+    // --- POST routes WITH JSON body ---
+    // Using server.on() with JsonVariant overload (ESPAsyncWebServer v3.8.2+)
+    server_.on("/api/config", HTTP_POST,
         [this](AsyncWebServerRequest* req, JsonVariant& json) {
-            log_i("POST /api/config (JSON body received)");
+            log_i("POST /api/config");
             handlePostConfig(req, json);
         });
-    server_.addHandler(cfgHandler);
 
-    auto* calWeightHandler = new AsyncCallbackJsonWebHandler("/api/calibrate/weight",
+    server_.on("/api/calibrate/weight", HTTP_POST,
         [this](AsyncWebServerRequest* req, JsonVariant& json) {
             log_i("POST /api/calibrate/weight");
             handleCalibrateWeight(req, json);
         });
-    server_.addHandler(calWeightHandler);
 
-    auto* servoHandler = new AsyncCallbackJsonWebHandler("/api/servo/test",
+    server_.on("/api/servo/test", HTTP_POST,
         [this](AsyncWebServerRequest* req, JsonVariant& json) {
             log_i("POST /api/servo/test");
             handleServoTest(req, json);
         });
-    server_.addHandler(servoHandler);
 
-    auto* modeHandler = new AsyncCallbackJsonWebHandler("/api/control/mode",
+    server_.on("/api/control/mode", HTTP_POST,
         [this](AsyncWebServerRequest* req, JsonVariant& json) {
             log_i("POST /api/control/mode");
             handleSetMode(req, json);
         });
-    server_.addHandler(modeHandler);
 
-    auto* expertHandler = new AsyncCallbackJsonWebHandler("/api/expert/adjust",
+    server_.on("/api/expert/adjust", HTTP_POST,
         [this](AsyncWebServerRequest* req, JsonVariant& json) {
             log_i("POST /api/expert/adjust");
             handleExpertAdjust(req, json);
         });
-    server_.addHandler(expertHandler);
 
     // OTA Upload (multipart, not JSON — keeps the old pattern)
     server_.on("/api/update", HTTP_POST,
