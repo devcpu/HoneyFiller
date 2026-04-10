@@ -1,0 +1,18 @@
+# PlatformIO
+.pio/
+.vscode/
+.idea/
+
+# Generated files
+include/web/embedded_files.h
+docs/output/
+
+# OS
+.DS_Store
+Thumbs.db
+*.swp
+*~
+
+# Python
+__pycache__/
+*.pyc

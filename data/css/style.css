@@ -1,0 +1,50 @@
+/* Honey Filling Machine — Mobile-first CSS */
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#f5f0e8;color:#333;max-width:600px;margin:0 auto;padding:10px;font-size:16px}
+h1{font-size:1.3em;color:#8b6914;margin:8px 0;text-align:center}
+h2{font-size:1.1em;color:#6b4f12;margin:12px 0 6px;border-bottom:1px solid #d4c19c;padding-bottom:4px}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;justify-content:center}
+nav a{background:#8b6914;color:#fff;text-decoration:none;padding:8px 14px;border-radius:6px;font-size:.85em;flex:1;text-align:center;min-width:80px}
+nav a.active{background:#6b4f12}
+.card{background:#fff;border-radius:8px;padding:12px;margin:8px 0;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.weight-display{text-align:center;padding:16px 0}
+.weight-big{font-size:3em;font-weight:700;color:#333;font-variant-numeric:tabular-nums}
+.weight-unit{font-size:1.2em;color:#888;margin-left:4px}
+.status-bar{display:flex;justify-content:space-between;align-items:center;font-size:.9em;color:#666;padding:4px 0}
+.mode-badge{padding:3px 10px;border-radius:12px;font-size:.8em;font-weight:600;color:#fff}
+.mode-stopped{background:#999}
+.mode-manual{background:#2196f3}
+.mode-auto{background:#4caf50}
+.mode-panic{background:#f44336;animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+.progress-bar{height:16px;background:#e0d5c0;border-radius:8px;overflow:hidden;margin:6px 0}
+.progress-fill{height:100%;background:linear-gradient(90deg,#8b6914,#d4a017);border-radius:8px;transition:width .3s}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.btn{padding:12px 16px;border:none;border-radius:8px;font-size:1em;font-weight:600;cursor:pointer;flex:1;min-width:100px;min-height:48px;touch-action:manipulation}
+.btn-primary{background:#8b6914;color:#fff}
+.btn-success{background:#4caf50;color:#fff}
+.btn-warning{background:#ff9800;color:#fff}
+.btn-danger{background:#f44336;color:#fff}
+.btn-secondary{background:#78909c;color:#fff}
+.btn:active{opacity:.8;transform:scale(.98)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+label{display:block;font-size:.9em;color:#555;margin:8px 0 3px}
+input,select{width:100%;padding:10px;border:1px solid #ccc;border-radius:6px;font-size:1em;min-height:44px}
+input:focus,select:focus{outline:none;border-color:#8b6914}
+.form-row{margin:4px 0}
+.checkbox-row{display:flex;align-items:center;gap:8px;padding:6px 0}
+.checkbox-row input[type=checkbox]{width:auto;min-height:auto;width:20px;height:20px}
+.section{display:none}
+.section.visible{display:block}
+.info-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:.85em}
+.info-grid dt{color:#888}
+.info-grid dd{font-weight:600;word-break:break-all}
+.expert-controls{background:#fff8e1;border:1px solid #ffe082;border-radius:8px;padding:10px;margin:8px 0}
+.adjust-row{display:flex;align-items:center;gap:6px;margin:4px 0}
+.adjust-row .btn{min-width:48px;flex:0;padding:8px 12px}
+.adjust-row span{flex:1;text-align:center;font-weight:600}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#333;color:#fff;padding:10px 20px;border-radius:8px;font-size:.9em;z-index:999;opacity:0;transition:opacity .3s}
+.toast.show{opacity:1}
+.upload-area{border:2px dashed #ccc;border-radius:8px;padding:24px;text-align:center;margin:8px 0}
+.upload-area.dragging{border-color:#8b6914;background:#fdf8ef}
+.hidden{display:none}

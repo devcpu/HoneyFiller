@@ -1,0 +1,40 @@
+# Doxyfile for Honey Filling Machine
+# Generate with: cd docs && doxygen Doxyfile
+
+PROJECT_NAME           = "Honey Filling Machine"
+PROJECT_NUMBER         = 0.1.0
+PROJECT_BRIEF          = "ESP32 FreeRTOS Honig-Abfuellmaschine"
+OUTPUT_DIRECTORY       = output
+INPUT                  = ../src ../include
+FILE_PATTERNS          = *.h *.cpp
+RECURSIVE              = YES
+EXCLUDE_PATTERNS       = */web/embedded_files.h
+
+# Extraction
+EXTRACT_ALL            = YES
+EXTRACT_PRIVATE        = YES
+EXTRACT_STATIC         = YES
+
+# Output
+GENERATE_HTML          = YES
+GENERATE_LATEX         = NO
+HTML_OUTPUT            = html
+HTML_COLORSTYLE        = LIGHT
+
+# Source browsing
+SOURCE_BROWSER         = YES
+INLINE_SOURCES         = NO
+STRIP_CODE_COMMENTS    = NO
+
+# Graphs
+HAVE_DOT               = NO
+CLASS_DIAGRAMS         = YES
+COLLABORATION_GRAPH    = NO
+
+# Warnings
+WARN_IF_UNDOCUMENTED   = YES
+WARN_NO_PARAMDOC       = NO
+
+# Encoding
+INPUT_ENCODING         = UTF-8
+DOXYFILE_ENCODING      = UTF-8

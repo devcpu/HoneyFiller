@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Firmware Update</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<h1>🔄 Firmware Update</h1>
+<nav>
+  <a href="/">Start</a>
+  <a href="/config.html">Einstellungen</a>
+  <a href="/calibrate.html">Kalibrierung</a>
+  <a href="/sysinfo.html">System</a>
+  <a href="/update.html" class="active">Update</a>
+</nav>
+
+<div class="card">
+  <p style="font-size:.9em;color:#666;margin:6px 0">
+    Firmware-Datei (.bin) auswählen und hochladen. Bei fehlerhaftem Update
+    erfolgt automatischer Rollback zur vorherigen Version nach 30 Sekunden.
+  </p>
+  <div class="upload-area" id="upload-area">
+    <p>Datei hierher ziehen oder</p>
+    <input type="file" id="fw-file" accept=".bin" style="margin:10px 0">
+  </div>
+  <div class="progress-bar" style="margin:8px 0">
+    <div id="upload-progress" class="progress-fill" style="width:0%"></div>
+  </div>
+  <div id="upload-status" style="font-size:.9em;margin:6px 0"></div>
+  <button class="btn btn-primary" onclick="doUpload()">Update starten</button>
+</div>
+
+<script src="/js/update.js"></script>
+</body>
+</html>

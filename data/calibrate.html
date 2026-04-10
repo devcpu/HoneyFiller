@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kalibrierung</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<h1>⚖️ Waage kalibrieren</h1>
+<nav>
+  <a href="/">Start</a>
+  <a href="/config.html">Einstellungen</a>
+  <a href="/calibrate.html" class="active">Kalibrierung</a>
+  <a href="/sysinfo.html">System</a>
+  <a href="/update.html">Update</a>
+</nav>
+
+<div class="card">
+  <h2>Schritt 1: Waage leer</h2>
+  <p style="font-size:.9em;color:#666;margin:6px 0">Waage vollständig leeren, dann Button drücken.</p>
+  <button class="btn btn-primary" onclick="doTare()">Waage leer</button>
+  <div id="tare-status" style="margin-top:6px;font-size:.9em"></div>
+</div>
+
+<div class="card">
+  <h2>Schritt 2: Kalibriergewicht</h2>
+  <p style="font-size:.9em;color:#666;margin:6px 0">Bekanntes Gewicht auflegen und Grammzahl eingeben.</p>
+  <div class="form-row">
+    <label>Kalibriergewicht (g)</label>
+    <input id="cal-weight" type="number" step="0.1" value="100">
+  </div>
+  <button class="btn btn-primary" onclick="doCalibrate()">Jetzt kalibrieren</button>
+  <div id="cal-status" style="margin-top:6px;font-size:.9em"></div>
+</div>
+
+<div class="card">
+  <h2>Leerglas auswiegen</h2>
+  <p style="font-size:.9em;color:#666;margin:6px 0">Leeres Glas auf die Waage stellen und Button drücken. Das Gewicht wird als Leergewicht übernommen.</p>
+  <button class="btn btn-success" onclick="doWeighGlass()">Leerglas auswiegen</button>
+  <div id="glass-status" style="margin-top:6px;font-size:.9em"></div>
+</div>
+
+<div id="toast" class="toast"></div>
+<script src="/js/calibrate.js"></script>
+</body>
+</html>

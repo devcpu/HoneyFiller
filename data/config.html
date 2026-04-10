@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Einstellungen</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<h1>⚙️ Einstellungen</h1>
+<nav>
+  <a href="/">Start</a>
+  <a href="/config.html" class="active">Einstellungen</a>
+  <a href="/calibrate.html">Kalibrierung</a>
+  <a href="/sysinfo.html">System</a>
+  <a href="/update.html">Update</a>
+</nav>
+
+<form id="config-form">
+
+<!-- Netzwerk -->
+<div class="card">
+  <h2>Netzwerk</h2>
+  <div class="checkbox-row">
+    <input type="checkbox" id="apMode" checked>
+    <label for="apMode" style="margin:0">Access-Point Modus</label>
+  </div>
+  <div class="form-row"><label>SSID</label><input id="ssid" maxlength="32"></div>
+  <div class="form-row"><label>Passwort</label><input id="password" type="password" maxlength="63"></div>
+  <div id="client-section" class="section">
+    <div class="checkbox-row">
+      <input type="checkbox" id="dhcp" checked>
+      <label for="dhcp" style="margin:0">DHCP</label>
+    </div>
+    <div id="static-ip-section" class="section">
+      <div class="form-row"><label>IP-Adresse</label><input id="ip" placeholder="192.168.1.100"></div>
+      <div class="form-row"><label>Gateway</label><input id="gateway" placeholder="192.168.1.1"></div>
+      <div class="form-row"><label>Netzmaske</label><input id="subnet" placeholder="255.255.255.0"></div>
+      <div class="form-row"><label>DNS</label><input id="dns" placeholder="192.168.1.1"></div>
+    </div>
+  </div>
+</div>
+
+<!-- MQTT -->
+<div class="card">
+  <h2>MQTT</h2>
+  <div class="checkbox-row">
+    <input type="checkbox" id="mqttEnabled">
+    <label for="mqttEnabled" style="margin:0">MQTT aktiv</label>
+  </div>
+  <div id="mqtt-section" class="section">
+    <div class="checkbox-row">
+      <input type="checkbox" id="mqttTLS">
+      <label for="mqttTLS" style="margin:0">TLS</label>
+    </div>
+    <div class="form-row"><label>Server</label><input id="mqttServer" maxlength="64"></div>
+    <div class="form-row"><label>Port</label><input id="mqttPort" type="number" value="1883"></div>
+    <div class="form-row"><label>Benutzer</label><input id="mqttUser" maxlength="32"></div>
+    <div class="form-row"><label>Passwort</label><input id="mqttPassword" type="password" maxlength="64"></div>
+    <div class="form-row"><label>Topic</label><input id="mqttTopic" maxlength="64"></div>
+  </div>
+</div>
+
+<!-- API -->
+<div class="card">
+  <h2>API-Server</h2>
+  <div class="checkbox-row">
+    <input type="checkbox" id="apiEnabled">
+    <label for="apiEnabled" style="margin:0">API aktiv</label>
+  </div>
+  <div id="api-section" class="section">
+    <div class="checkbox-row">
+      <input type="checkbox" id="apiTLS">
+      <label for="apiTLS" style="margin:0">TLS</label>
+    </div>
+    <div class="form-row"><label>Endpoint (IP/Name + Pfad)</label><input id="apiEndpoint" maxlength="128"></div>
+    <div class="form-row"><label>Benutzer (leer bei Token)</label><input id="apiUser" maxlength="32"></div>
+    <div class="form-row"><label>Passwort / Token</label><input id="apiToken" type="password" maxlength="128"></div>
+  </div>
+</div>
+
+<!-- Servo -->
+<div class="card">
+  <h2>Servo</h2>
+  <div class="form-row"><label>Min. Winkel (geschlossen)</label><input id="servoMin" type="number" value="0"></div>
+  <div class="form-row"><label>Max. Winkel</label><input id="servoMax" type="number" value="180"></div>
+  <div class="form-row"><label>Füllwinkel max.</label>
+    <div style="display:flex;gap:6px"><input id="fillAngleMax" type="number" style="flex:1"><button type="button" class="btn btn-secondary" onclick="testServo('fillAngleMax')">Test</button></div>
+  </div>
+  <div class="form-row"><label>Füllwinkel min.</label>
+    <div style="display:flex;gap:6px"><input id="fillAngleMin" type="number" style="flex:1"><button type="button" class="btn btn-secondary" onclick="testServo('fillAngleMin')">Test</button></div>
+  </div>
+  <div class="form-row"><label>Feinfüll-Winkel</label>
+    <div style="display:flex;gap:6px"><input id="fineAngle" type="number" style="flex:1"><button type="button" class="btn btn-secondary" onclick="testServo('fineAngle')">Test</button></div>
+  </div>
+</div>
+
+<!-- Abfüllung -->
+<div class="card">
+  <h2>Abfüllung</h2>
+  <div class="form-row"><label>Füllgewicht (g)</label><input id="targetWeight" type="number" step="0.1"></div>
+  <div class="form-row"><label>Leergewicht Glas (g)</label><input id="emptyGlassWeight" type="number" step="0.1"></div>
+  <div class="form-row"><label>Glas-Toleranz (g)</label><input id="glassTolerance" type="number" step="0.1"></div>
+  <div class="form-row"><label>Feinfüll-Schwelle (%)</label><input id="fineThresholdPct" type="number" step="0.01" min="0.7" max="0.95"></div>
+  <div class="form-row"><label>Abfülldatum</label><input id="fillDate" type="date"></div>
+  <div class="form-row"><label>Chargennummer</label><input id="batchNumber" maxlength="32"></div>
+  <div class="form-row"><label>Honigsorte</label><input id="honeyType" maxlength="32"></div>
+  <div class="form-row"><label>Erntedatum</label><input id="harvestDate" type="date"></div>
+  <div class="form-row"><label>Eimernummer</label><input id="bucketNumber" type="number"></div>
+</div>
+
+<div class="btn-row">
+  <button type="submit" class="btn btn-primary">Speichern</button>
+</div>
+
+</form>
+<div id="toast" class="toast"></div>
+<script src="/js/config.js"></script>
+</body>
+</html>

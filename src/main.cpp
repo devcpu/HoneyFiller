@@ -1,0 +1,386 @@
+/**
+ * @file main.cpp
+ * @brief Entry-Point der Honig-Abfuellmaschine.
+ *
+ * Erstellt alle Module als statische Instanzen und startet die
+ * FreeRTOS-Tasks. Phase 6: Vollstaendiges System mit MQTT/API Reporting.
+ */
+
+#include <Arduino.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
+
+#include "pins.h"
+#include "config_defaults.h"
+#include "lang/lang.h"
+
+#include "config/ConfigManager.h"
+#include "scale/Scale.h"
+#include "servo/ValveServo.h"
+#include "safety/SafetyManager.h"
+#include "input/TouchInput.h"
+#include "output/LedController.h"
+#include "output/BuzzerController.h"
+#include "filling/SmartFilling.h"
+#include "filling/FillingStateMachine.h"
+#include "network/WifiManager.h"
+#include "display/Display.h"
+#include "sysinfo/SystemInfo.h"
+#include "ota/OtaManager.h"
+#include "web/HoneyWebServer.h"
+#include "comms/MqttClient.h"
+#include "comms/ApiClient.h"
+
+// --- Statische Modul-Instanzen (keine Heap-Allokation) ---
+static ConfigManager configManager;
+static Scale scale(configManager);
+static ValveServo servo(configManager);
+static LedController leds;
+static BuzzerController buzzer;
+static SafetyManager safety(servo, scale, leds, buzzer);
+static TouchInput touchInput;
+static SmartFilling smartFilling(configManager);
+static FillingStateMachine filling(scale, servo, smartFilling, safety,
+                                    configManager, leds, buzzer);
+static WifiManager wifiManager;
+static Display display;
+static SystemInfo sysinfo;
+static OtaManager otaManager;
+static HoneyWebServer webServer(configManager, scale, servo, filling,
+                                 safety, sysinfo, otaManager);
+static MqttClient mqttClient(configManager);
+static ApiClient apiClient(configManager);
+
+// --- Statische Task-Stacks (keine Heap-Fragmentierung) ---
+static StackType_t scaleTaskStack[4096 / sizeof(StackType_t)];
+static StaticTask_t scaleTaskTCB;
+
+static StackType_t safetyTaskStack[3072 / sizeof(StackType_t)];
+static StaticTask_t safetyTaskTCB;
+
+static StackType_t fillingTaskStack[8192 / sizeof(StackType_t)];
+static StaticTask_t fillingTaskTCB;
+
+static StackType_t inputTaskStack[2048 / sizeof(StackType_t)];
+static StaticTask_t inputTaskTCB;
+
+static StackType_t displayTaskStack[4096 / sizeof(StackType_t)];
+static StaticTask_t displayTaskTCB;
+
+static StackType_t wsBroadcastTaskStack[4096 / sizeof(StackType_t)];
+static StaticTask_t wsBroadcastTaskTCB;
+
+static StackType_t commsTaskStack[8192 / sizeof(StackType_t)];
+static StaticTask_t commsTaskTCB;
+
+static StackType_t serialTaskStack[4096 / sizeof(StackType_t)];
+static StaticTask_t serialTaskTCB;
+
+// ============================================================================
+// FreeRTOS Tasks
+// ============================================================================
+
+/** @brief ScaleTask — 80 Hz, Core 1, Prio 18. */
+static void scaleTask(void* p) {
+    (void)p;
+    for (;;) { scale.taskLoop(); }
+}
+
+/** @brief SafetyTask — 20 Hz, Core 0, Prio 22. */
+static void safetyTask(void* p) {
+    (void)p;
+    for (;;) { safety.taskLoop(); }
+}
+
+/** @brief FillingTask — 50 Hz, Core 1, Prio 15. */
+static void fillingTask(void* p) {
+    (void)p;
+    for (;;) { filling.taskLoop(); }
+}
+
+/** @brief InputTask — 20 Hz, Core 0, Prio 12. */
+static void inputTask(void* p) {
+    (void)p;
+    for (;;) { touchInput.taskLoop(); }
+}
+
+/** @brief DisplayTask — 4 Hz, Core 0, Prio 5. Aktualisiert OLED + leitet Touch-Events weiter. */
+static void displayTask(void* p) {
+    (void)p;
+    QueueHandle_t touchQueue = touchInput.getEventQueue();
+    char ipBuf[16];
+
+    for (;;) {
+        // Touch-Events an FillingStateMachine weiterleiten
+        TouchEvent evt;
+        while (touchQueue && xQueueReceive(touchQueue, &evt, 0) == pdTRUE) {
+            switch (evt) {
+                case TouchEvent::OPEN_PRESSED:
+                    filling.manualOpen();
+                    break;
+                case TouchEvent::CLOSE_PRESSED:
+                    filling.manualClose();
+                    break;
+                case TouchEvent::MODE_PRESSED: {
+                    OperatingMode cur = filling.getMode();
+                    OperatingMode next = (cur == OperatingMode::STOPPED) ? OperatingMode::MANUAL
+                                       : (cur == OperatingMode::MANUAL) ? OperatingMode::AUTOMATIC
+                                       : OperatingMode::STOPPED;
+                    filling.setMode(next);
+                    buzzer.beepOnce();
+                    break;
+                }
+                default:
+                    break;
+            }
+        }
+
+        // Display aktualisieren
+        display.setWeight(scale.getWeightGrams());
+        display.setMode(filling.getMode());
+        display.setFillingState(filling.getState());
+        display.setProgress(filling.getProgress());
+        display.setJarCount(filling.getJarCount());
+
+        wifiManager.getIPStr(ipBuf, sizeof(ipBuf));
+        display.setIP(ipBuf);
+
+        if (safety.isPanic()) {
+            display.setError(STR_MODE_PANIC);
+        } else {
+            display.setError("");
+        }
+
+        display.taskLoop();
+    }
+}
+
+/** @brief WsBroadcastTask — 5 Hz, Core 0, Prio 4. Pusht Live-Daten via WebSocket. */
+static void wsBroadcastTask(void* p) {
+    (void)p;
+    for (;;) {
+        webServer.broadcastStatus();
+        vTaskDelay(pdMS_TO_TICKS(200));
+    }
+}
+
+/**
+ * @brief CommsTask — 1 Hz, Core 0, Prio 3.
+ *
+ * Liest abgeschlossene Fuellungen aus der resultQueue und
+ * dispatcht sie an MQTT und/oder API. Non-blocking — Fehler
+ * werden nur geloggt und auf dem Display angezeigt.
+ */
+static void commsTask(void* p) {
+    (void)p;
+    QueueHandle_t resultQueue = filling.getResultQueue();
+
+    for (;;) {
+        // MQTT keepalive
+        mqttClient.loop();
+
+        // Auf neue Ergebnisse pruefen
+        FillingResult result;
+        if (resultQueue && xQueueReceive(resultQueue, &result, 0) == pdTRUE) {
+            log_i("CommsTask: Jar #%u erhalten (%.1f g)", result.jarNumber, result.actualWeight);
+
+            // MQTT publizieren
+            if (configManager.isMqttEnabled()) {
+                if (!mqttClient.publish(result)) {
+                    log_w("MQTT publish fehlgeschlagen: %s", mqttClient.getLastError());
+                    display.setError(mqttClient.getLastError());
+                }
+            }
+
+            // API POST
+            if (configManager.isApiEnabled()) {
+                if (!apiClient.postResult(result)) {
+                    log_w("API POST fehlgeschlagen: %s", apiClient.getLastError());
+                    display.setError(apiClient.getLastError());
+                }
+            }
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(1000));  // 1 Hz
+    }
+}
+
+/// State-Name als String
+static const char* stateToStr(FillingState s) {
+    switch (s) {
+        case FillingState::IDLE:           return "IDLE";
+        case FillingState::GLASS_DETECTED: return "GLASS";
+        case FillingState::TARING:         return "TARE";
+        case FillingState::FILLING_MAIN:   return "MAIN";
+        case FillingState::FILLING_FINE:   return "FINE";
+        case FillingState::CLOSING:        return "CLOSE";
+        case FillingState::COOLDOWN:       return "COOL";
+        case FillingState::COMPLETE:       return "DONE";
+        case FillingState::GLASS_REMOVED:  return "RMVD";
+        case FillingState::PANIC:          return "PANIC";
+        case FillingState::ERROR:          return "ERR";
+        default:                           return "?";
+    }
+}
+
+static const char* modeToStr(OperatingMode m) {
+    switch (m) {
+        case OperatingMode::STOPPED:   return "STOP";
+        case OperatingMode::MANUAL:    return "MAN";
+        case OperatingMode::AUTOMATIC: return "AUTO";
+        default:                       return "?";
+    }
+}
+
+/** @brief SerialTask — Debug-Ausgabe und Kommandos (niedrige Prio). */
+static void serialTask(void* p) {
+    (void)p;
+    uint32_t lastPrint = 0;
+
+    for (;;) {
+        // Status periodisch ausgeben (alle 2s — reduziert weil WebUI jetzt primaer)
+        uint32_t now = millis();
+        if (now - lastPrint >= 2000) {
+            lastPrint = now;
+            Serial.printf("[%s|%s] %.1fg Sv:%d° #%u\n",
+                         modeToStr(filling.getMode()),
+                         stateToStr(filling.getState()),
+                         scale.getWeightGrams(),
+                         servo.getCurrentAngle(),
+                         filling.getJarCount());
+        }
+
+        // Serial-Kommandos
+        if (Serial.available()) {
+            char cmd = Serial.read();
+            switch (cmd) {
+                case 't': scale.tare(); Serial.println("Tara"); break;
+                case 'c': {
+                    float w = Serial.parseFloat();
+                    if (w > 0) { scale.calibrate(w); scale.saveCalibration(); }
+                    break;
+                }
+                case 'o': filling.manualOpen(); break;
+                case 'f': filling.manualFine(); break;
+                case 'x': filling.manualClose(); break;
+                case 'p': safety.triggerPanic(PanicReason::SYSTEM_ERROR); break;
+                case 'r': safety.clearPanic(); break;
+                case 'm': {
+                    OperatingMode cur = filling.getMode();
+                    OperatingMode next = (cur == OperatingMode::STOPPED) ? OperatingMode::MANUAL
+                                       : (cur == OperatingMode::MANUAL) ? OperatingMode::AUTOMATIC
+                                       : OperatingMode::STOPPED;
+                    filling.setMode(next);
+                    Serial.printf("Mode: %s\n", modeToStr(next));
+                    break;
+                }
+                case 'i':
+                    Serial.printf("Heap: %u/%u  MinFree: %u\n",
+                                 ESP.getFreeHeap(), ESP.getHeapSize(), ESP.getMinFreeHeap());
+                    break;
+                case '\n': case '\r': break;
+                default:
+                    Serial.println("t=Tara c<g>=Cal o=Open f=Fine x=Close m=Mode p=Panic r=Reset i=Info");
+                    break;
+            }
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+}
+
+// ============================================================================
+// Setup
+// ============================================================================
+
+void setup() {
+    Serial.begin(115200);
+    delay(500);
+
+    Serial.println();
+    Serial.println("========================================");
+    Serial.printf("  %s\n", STR_APP_NAME);
+    Serial.printf("  %s: %s (%s)\n", STR_VERSION, GIT_TAG, GIT_HASH);
+    Serial.printf("  Build: %s\n", BUILD_TIMESTAMP);
+    Serial.println("========================================");
+
+    // 1. ConfigManager
+    configManager.begin();
+
+    // 2. Output (vor Safety)
+    leds.begin();
+    buzzer.begin();
+
+    // 3. Hardware
+    scale.begin();
+    servo.begin();
+
+    // 4. Safety
+    safety.begin();
+    touchInput.begin();
+
+    // 5. Filling
+    filling.begin();
+
+    // 6. Display
+    display.begin();
+
+    // 7. Netzwerk
+    wifiManager.begin(configManager);
+    char ipBuf[16];
+    wifiManager.getIPStr(ipBuf, sizeof(ipBuf));
+    Serial.printf("IP: %s (%s)\n", ipBuf, wifiManager.isAPMode() ? "AP" : "Client");
+
+    // 8. OTA (nach Netzwerk, vor WebServer)
+    otaManager.begin();
+
+    // 9. WebServer
+    webServer.begin();
+
+    // 10. MQTT + API
+    mqttClient.begin();
+    apiClient.begin();
+
+    // 11. OTA-Boot bestaetigen (System laeuft stabil)
+    otaManager.confirmBoot();
+
+    // --- FreeRTOS Tasks starten ---
+    xTaskCreateStaticPinnedToCore(safetyTask, "Safety",
+        sizeof(safetyTaskStack)/sizeof(StackType_t), nullptr,
+        PRIORITY_SAFETY, safetyTaskStack, &safetyTaskTCB, 0);
+
+    xTaskCreateStaticPinnedToCore(scaleTask, "Scale",
+        sizeof(scaleTaskStack)/sizeof(StackType_t), nullptr,
+        PRIORITY_SCALE, scaleTaskStack, &scaleTaskTCB, 1);
+
+    xTaskCreateStaticPinnedToCore(fillingTask, "Filling",
+        sizeof(fillingTaskStack)/sizeof(StackType_t), nullptr,
+        PRIORITY_FILLING, fillingTaskStack, &fillingTaskTCB, 1);
+
+    xTaskCreateStaticPinnedToCore(inputTask, "Input",
+        sizeof(inputTaskStack)/sizeof(StackType_t), nullptr,
+        PRIORITY_INPUT, inputTaskStack, &inputTaskTCB, 0);
+
+    xTaskCreateStaticPinnedToCore(displayTask, "Display",
+        sizeof(displayTaskStack)/sizeof(StackType_t), nullptr,
+        PRIORITY_DISPLAY, displayTaskStack, &displayTaskTCB, 0);
+
+    xTaskCreateStaticPinnedToCore(wsBroadcastTask, "WsBcast",
+        sizeof(wsBroadcastTaskStack)/sizeof(StackType_t), nullptr,
+        PRIORITY_WS_BROADCAST, wsBroadcastTaskStack, &wsBroadcastTaskTCB, 0);
+
+    xTaskCreateStaticPinnedToCore(commsTask, "Comms",
+        sizeof(commsTaskStack)/sizeof(StackType_t), nullptr,
+        PRIORITY_COMMS, commsTaskStack, &commsTaskTCB, 0);
+
+    xTaskCreateStaticPinnedToCore(serialTask, "Serial",
+        sizeof(serialTaskStack)/sizeof(StackType_t), nullptr,
+        2, serialTaskStack, &serialTaskTCB, 0);  // Prio 2, unter CommsTask
+
+    Serial.printf("System bereit. %d Tasks gestartet. Free heap: %u\n",
+                  8, ESP.getFreeHeap());
+}
+
+void loop() {
+    vTaskDelay(pdMS_TO_TICKS(1000));
+}

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Honig-Abfüllung</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<h1>🍯 Honig-Abfüllung</h1>
+<nav>
+  <a href="/" class="active">Start</a>
+  <a href="/config.html">Einstellungen</a>
+  <a href="/calibrate.html">Kalibrierung</a>
+  <a href="/sysinfo.html">System</a>
+  <a href="/update.html">Update</a>
+</nav>
+
+<div class="card">
+  <div class="status-bar">
+    <span id="mode-badge" class="mode-badge mode-stopped">Gestoppt</span>
+    <span id="state-text">Bereit</span>
+    <span>Gläser: <b id="jar-count">0</b></span>
+  </div>
+  <div class="weight-display">
+    <span id="weight-value" class="weight-big">0.0</span>
+    <span class="weight-unit">g</span>
+  </div>
+  <div style="font-size:.85em;color:#888;text-align:center">
+    Netto (Honig): <b id="net-weight">0.0</b> g
+  </div>
+  <div class="progress-bar">
+    <div id="progress-fill" class="progress-fill" style="width:0%"></div>
+  </div>
+</div>
+
+<div class="card" id="info-card">
+  <div class="status-bar">
+    <span>Charge: <b id="batch-nr">-</b></span>
+    <span>Datum: <b id="fill-date">-</b></span>
+    <span>Ziel: <b id="target-wt">-</b> g</span>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Steuerung</h2>
+  <div class="btn-row">
+    <button class="btn btn-primary" onclick="setMode('manual')">Handbetrieb</button>
+    <button class="btn btn-danger" onclick="setMode('stopped')">Alarmstop</button>
+    <button class="btn btn-success" onclick="setMode('automatic')">Automatik</button>
+  </div>
+  <div class="btn-row" id="manual-controls">
+    <button class="btn btn-primary" onclick="control('open')">Start</button>
+    <button class="btn btn-warning" onclick="control('fine')">Fein</button>
+    <button class="btn btn-secondary" onclick="control('close')">Schließen</button>
+    <button class="btn btn-success hidden" id="btn-book" onclick="control('book')">Glas buchen</button>
+  </div>
+</div>
+
+<div class="card">
+  <div class="checkbox-row">
+    <input type="checkbox" id="expert-toggle">
+    <label for="expert-toggle" style="margin:0">Expertenmodus</label>
+  </div>
+  <div id="expert-controls" class="expert-controls hidden">
+    <div class="adjust-row">
+      <span>Füllwinkel</span>
+      <button class="btn btn-secondary" onclick="adjust('fillAngleDelta',-10)">-10°</button>
+      <span id="fill-angle">-</span>
+      <button class="btn btn-secondary" onclick="adjust('fillAngleDelta',10)">+10°</button>
+    </div>
+    <div class="adjust-row">
+      <span>Feinwinkel</span>
+      <button class="btn btn-secondary" onclick="adjust('fineAngleDelta',-5)">-5°</button>
+      <span id="fine-angle">-</span>
+      <button class="btn btn-secondary" onclick="adjust('fineAngleDelta',5)">+5°</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+<script src="/js/app.js"></script>
+</body>
+</html>

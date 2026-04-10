@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>System-Info</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<h1>ℹ️ System-Info</h1>
+<nav>
+  <a href="/">Start</a>
+  <a href="/config.html">Einstellungen</a>
+  <a href="/calibrate.html">Kalibrierung</a>
+  <a href="/sysinfo.html" class="active">System</a>
+  <a href="/update.html">Update</a>
+</nav>
+
+<div class="card">
+  <h2>Software</h2>
+  <dl class="info-grid" id="sw-info"></dl>
+</div>
+<div class="card">
+  <h2>Hardware</h2>
+  <dl class="info-grid" id="hw-info"></dl>
+</div>
+<div class="card">
+  <h2>Speicher</h2>
+  <dl class="info-grid" id="mem-info"></dl>
+</div>
+<div class="card">
+  <h2>Flash</h2>
+  <dl class="info-grid" id="flash-info"></dl>
+</div>
+
+<div class="card" style="text-align:center">
+  <button class="btn btn-danger" onclick="doRestart()">System Neustart</button>
+  <div id="restart-status" style="margin-top:6px;font-size:.9em"></div>
+</div>
+
+<script>
+function fmt(v,suffix){return v!==undefined?(typeof v==='number'&&v>1024?Math.round(v/1024)+'kB':v+(suffix||'')):'?'}
+function addRow(el,label,value){
+  el.innerHTML+='<dt>'+label+'</dt><dd>'+value+'</dd>';
+}
+function loadInfo(){
+  fetch('/api/sysinfo').then(function(r){return r.json()}).then(function(d){
+    var sw=document.getElementById('sw-info');sw.innerHTML='';
+    addRow(sw,'Version',d.version||'?');
+    addRow(sw,'Build',d.buildDate||'?');
+    addRow(sw,'Git Hash',d.gitHash||'?');
+    addRow(sw,'SDK',d.sdkVersion||'?');
+    addRow(sw,'Uptime',Math.floor(d.uptime/60)+'min');
+
+    var hw=document.getElementById('hw-info');hw.innerHTML='';
+    addRow(hw,'Chip',d.chipModel||'?');
+    addRow(hw,'Revision',d.chipRevision);
+    addRow(hw,'Cores',d.chipCores);
+    addRow(hw,'CPU',d.cpuFreqMHz+'MHz');
+    addRow(hw,'Chip-ID',d.chipId||'?');
+
+    var mem=document.getElementById('mem-info');mem.innerHTML='';
+    addRow(mem,'Heap gesamt',fmt(d.heapSize));
+    addRow(mem,'Heap frei',fmt(d.freeHeap));
+    addRow(mem,'Heap min. frei',fmt(d.minFreeHeap));
+    addRow(mem,'Max. Allokation',fmt(d.maxAllocHeap));
+    addRow(mem,'Fragmentierung',d.heapFragmentation+'%');
+
+    var fl=document.getElementById('flash-info');fl.innerHTML='';
+    addRow(fl,'Flash Größe',fmt(d.flashSize));
+    addRow(fl,'Sketch',fmt(d.sketchSize));
+    addRow(fl,'Frei',fmt(d.freeSketchSpace));
+    addRow(fl,'MD5',d.sketchMD5||'?');
+  });
+}
+function doRestart(){
+  if(!confirm('System wirklich neu starten?'))return;
+  document.getElementById('restart-status').textContent='Neustart...';
+  fetch('/api/restart',{method:'POST'}).then(function(){
+    setTimeout(function(){location.reload()},5000);
+  });
+}
+loadInfo();
+setInterval(loadInfo,10000);
+</script>
+</body>
+</html>
