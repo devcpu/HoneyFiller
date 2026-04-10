@@ -115,13 +115,16 @@ void WifiManager::getIPStr(char* buf, size_t bufLen) const {
 }
 
 void WifiManager::startScan() {
-    // Clean up previous scan results
     WiFi.scanDelete();
     scanActive_ = true;
 
-    // async=true: returns immediately, scan runs in background
-    WiFi.scanNetworks(true);
-    log_i("WiFi async scan started");
+    // AP mode needs STA enabled for scanning
+    if (apMode_) {
+        WiFi.mode(WIFI_AP_STA);
+    }
+
+    WiFi.scanNetworks(true);  // async=true
+    log_i("WiFi async scan started (mode=%d)", WiFi.getMode());
 }
 
 bool WifiManager::isScanComplete() const {
@@ -133,6 +136,10 @@ bool WifiManager::isScanComplete() const {
 
 void WifiManager::scanDone() {
     scanActive_ = false;
+    // Restore AP-only mode after scan
+    if (apMode_) {
+        WiFi.mode(WIFI_AP);
+    }
 }
 
 int WifiManager::getScanResultCount() const {

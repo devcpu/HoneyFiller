@@ -13,7 +13,12 @@
       "Bash(awk '{print $NF}')",
       "Bash(wc:*)",
       "Bash(python3:*)",
-      "Bash(pio run:*)"
+      "Bash(pio run:*)",
+      "Bash(curl -sL \"https://raw.githubusercontent.com/ESP32Async/ESPAsyncWebServer/main/README.md\")",
+      "Bash(curl:*)",
+      "WebFetch(domain:esp32async.github.io)",
+      "WebSearch",
+      "WebFetch(domain:github.com)"
     ]
   }
 }
