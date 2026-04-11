@@ -122,6 +122,7 @@ void ConfigManager::loadFromNVS() {
 
     cfg_.apMode = prefs_.getBool("apMode", true);
     prefs_.getString("ssid", cfg_.ssid, sizeof(cfg_.ssid));
+    log_i("loadFromNVS: apMode=%d ssid='%s'", (int)cfg_.apMode, cfg_.ssid);
     prefs_.getString("password", cfg_.password, sizeof(cfg_.password));
     cfg_.dhcp = prefs_.getBool("dhcp", true);
     cfg_.ip = prefs_.getUInt("ip", 0);
@@ -168,12 +169,19 @@ void ConfigManager::loadFromNVS() {
 
 void ConfigManager::setAPMode(bool ap) {
     cfg_.apMode = ap;
-    NVS_CHECK_NUM(prefs_.putBool("apMode", ap), "apMode");
+    size_t written = prefs_.putBool("apMode", ap);
+    log_i("setAPMode(%d) -> NVS written=%d bytes", (int)ap, (int)written);
+    if (written == 0) log_w("NVS write failed: apMode");
 }
 
 void ConfigManager::setSSID(const char* ssid) {
     strncpy(cfg_.ssid, ssid, sizeof(cfg_.ssid) - 1);
     cfg_.ssid[sizeof(cfg_.ssid) - 1] = '\0';
+    // Trim trailing whitespace (scan results may include trailing spaces)
+    int len = strlen(cfg_.ssid);
+    while (len > 0 && (cfg_.ssid[len - 1] == ' ' || cfg_.ssid[len - 1] == '\t')) {
+        cfg_.ssid[--len] = '\0';
+    }
     NVS_CHECK_STR(prefs_.putString("ssid", cfg_.ssid), "ssid");
 }
 

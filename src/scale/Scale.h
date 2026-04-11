@@ -5,6 +5,17 @@
  * Encapsulates the HX711_ADC driver and provides thread-safe weight queries,
  * calibration, tare, and stability detection. Runs as a dedicated
  * FreeRTOS task (ScaleTask) on Core 1 at 80 Hz.
+ *
+ * ### Weight architecture
+ *
+ * getWeightGrams() always returns the real physical weight — the HX711 reading
+ * after calibration factor and the ONE calibration tare (stored in NVS).
+ * tare() is ONLY called during user calibration ('t' command, web API).
+ * NEVER called automatically during filling or glass removal.
+ *
+ * Net honey weight (= filling progress) is computed in FillingStateMachine
+ * as: getWeightGrams() - glassWeight_, where glassWeight_ is recorded once
+ * per jar in processTaring(). No HX711 side effects.
  */
 
 #pragma once
@@ -43,16 +54,18 @@ public:
     void taskLoop();
 
     /**
-     * @brief Current smoothed weight in grams (thread-safe).
-     * @return Weight in grams.
+     * @brief Physical weight in grams (thread-safe).
+     *
+     * Returns the HX711 reading after calibration factor and calibration tare.
+     * This is the real physical weight at all times:
+     * - ~0g: empty scale
+     * - ~222g: empty jar on scale
+     * - ~722g: jar filled with 500g honey
+     *
+     * This value is NEVER shifted by fill-tare or auto-tare operations.
+     * @return Physical weight in grams.
      */
     float getWeightGrams() const;
-
-    /**
-     * @brief Current unsmoothed weight for fast response.
-     * @return Raw weight in grams.
-     */
-    float getRawWeightGrams() const;
 
     /**
      * @brief Check whether the scale is stable.
@@ -69,9 +82,13 @@ public:
     bool isReady() const;
 
     /**
-     * @brief Perform tare (set current weight as zero point).
+     * @brief Calibration tare — sets current weight as zero point and saves to NVS.
+     *
+     * Call ONLY during user-initiated calibration (serial 't', web API).
+     * NEVER call automatically during filling or glass removal.
+     * @param saveAfter If true, persist tare offset to NVS once complete.
      */
-    void tare();
+    void tare(bool saveAfter = false);
 
     /**
      * @brief Calibrate with a known weight (step 2).
@@ -107,14 +124,14 @@ private:
     mutable SemaphoreHandle_t dataMutex_;  ///< Mutex for thread-safe access
     StaticSemaphore_t dataMutexBuf_;       ///< Static buffer for dataMutex_
 
-    float currentWeight_;           ///< Smoothed weight (behind mutex)
-    float rawWeight_;               ///< Unsmoothed weight (behind mutex)
+    float currentWeight_;           ///< Smoothed physical weight (behind mutex)
     bool stable_;                   ///< Stability flag
     bool ready_;                    ///< HX711 operational
 
     float lastStableWeight_;        ///< Last stable weight
     uint32_t stableStartMs_;        ///< Timestamp since weight became stable
     bool tareRequested_;            ///< Flag for asynchronous tare
+    bool saveTareAfterComplete_;    ///< If true, persist tare offset to NVS after tare
     bool calibrateRequested_;       ///< Flag for asynchronous calibration
     float calibrateKnownWeight_;    ///< Known weight for calibration
 };

@@ -10,6 +10,7 @@
 <h1>🍯 Honig-Abfüllung</h1>
 <nav>
   <a href="/" class="active">Start</a>
+  <a href="/fill.html">Abfüllung</a>
   <a href="/config.html">Einstellungen</a>
   <a href="/calibrate.html">Kalibrierung</a>
   <a href="/sysinfo.html">System</a>
@@ -20,14 +21,14 @@
   <div class="status-bar">
     <span id="mode-badge" class="mode-badge mode-stopped">Gestoppt</span>
     <span id="state-text">Bereit</span>
-    <span>Gläser: <b id="jar-count">0</b></span>
+    <button class="jar-count-btn" onclick="control('book')" title="Glas manuell buchen">Gläser: <b id="jar-count">0</b></button>
   </div>
   <div class="weight-display">
     <span id="weight-value" class="weight-big">0.0</span>
     <span class="weight-unit">g</span>
   </div>
   <div style="font-size:.85em;color:#888;text-align:center">
-    Netto (Honig): <b id="net-weight">0.0</b> g
+    Realgewicht: <b id="net-weight">0.0</b> g
   </div>
   <div class="progress-bar">
     <div id="progress-fill" class="progress-fill" style="width:0%"></div>

@@ -7,7 +7,26 @@
 #include "pins.h"
 #include "lang/lang.h"
 #include <Arduino.h>
+#include <Wire.h>
 #include <cstring>
+
+/**
+ * @brief Scan I2C bus for a known OLED address (0x3C or 0x3D).
+ * @return Found address, or OLED_I2C_ADDR as fallback.
+ */
+static uint8_t detectOledAddress() {
+    Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);
+    const uint8_t candidates[] = {0x3C, 0x3D};
+    for (uint8_t addr : candidates) {
+        Wire.beginTransmission(addr);
+        if (Wire.endTransmission() == 0) {
+            log_i("OLED detected at 0x%02X", addr);
+            return addr;
+        }
+    }
+    log_w("OLED not found on I2C — using fallback 0x%02X", OLED_I2C_ADDR);
+    return OLED_I2C_ADDR;
+}
 
 bool Display::begin() {
     mutex_ = xSemaphoreCreateMutexStatic(&mutexBuf_);
@@ -17,7 +36,9 @@ bool Display::begin() {
     data_.fillingState = FillingState::IDLE;
     strncpy(data_.ip, "0.0.0.0", sizeof(data_.ip));
 
-    // Start U8g2 (already constructed with pins in the header)
+    // Auto-detect I2C address, then initialize U8g2
+    uint8_t addr = detectOledAddress();
+    u8g2_.setI2CAddress(addr << 1);
     u8g2_.begin();
     u8g2_.setFont(u8g2_font_6x10_tf);
 
@@ -39,6 +60,13 @@ void Display::taskLoop() {
 void Display::setWeight(float weightG) {
     if (xSemaphoreTake(mutex_, pdMS_TO_TICKS(50)) == pdTRUE) {
         data_.weight = weightG;
+        xSemaphoreGive(mutex_);
+    }
+}
+
+void Display::setAbsoluteWeight(float weightG) {
+    if (xSemaphoreTake(mutex_, pdMS_TO_TICKS(50)) == pdTRUE) {
+        data_.absoluteWeight = weightG;
         xSemaphoreGive(mutex_);
     }
 }
@@ -117,24 +145,29 @@ void Display::draw() {
     // Separator line
     u8g2_.drawHLine(0, 13, 128);
 
-    // Row 2-3: Weight in large font
+    // Row 2-3: Fill weight (net) in large font
     u8g2_.setFont(u8g2_font_logisoso22_tn);
     snprintf(buf, sizeof(buf), "%.1f", d.weight);
     int weightWidth = u8g2_.getStrWidth(buf);
-    u8g2_.drawStr((128 - weightWidth - 12) / 2, 42, buf);
+    u8g2_.drawStr((128 - weightWidth - 12) / 2, 38, buf);
 
-    // "g" unit
+    // "g" unit next to fill weight
     u8g2_.setFont(u8g2_font_6x10_tf);
-    u8g2_.drawStr((128 - weightWidth - 12) / 2 + weightWidth + 2, 42, "g");
+    u8g2_.drawStr((128 - weightWidth - 12) / 2 + weightWidth + 2, 38, "g");
+
+    // Row 3b: Absolute physical weight (small, below fill weight)
+    snprintf(buf, sizeof(buf), "%.0fg", d.absoluteWeight);
+    int absWidth = u8g2_.getStrWidth(buf);
+    u8g2_.drawStr((128 - absWidth) / 2, 49, buf);
 
     // Row 4: Progress bar (when filling is active)
     if (d.fillingState == FillingState::FILLING_MAIN
         || d.fillingState == FillingState::FILLING_FINE) {
-        u8g2_.drawFrame(0, 47, 128, 8);
+        u8g2_.drawFrame(0, 52, 128, 7);
         int barWidth = static_cast<int>(d.progress * 126);
         if (barWidth > 126) barWidth = 126;
         if (barWidth > 0) {
-            u8g2_.drawBox(1, 48, barWidth, 6);
+            u8g2_.drawBox(1, 53, barWidth, 5);
         }
     }
 

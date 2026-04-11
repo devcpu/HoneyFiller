@@ -118,6 +118,12 @@ public:
     /** @brief Current net weight (honey without jar). */
     float getNetWeight() const;
 
+    /**
+     * @brief Set boot epoch for session identification in fill reports.
+     * @param ts Unix epoch at boot from NTP, 0 if unavailable.
+     */
+    void setBootEpoch(uint32_t ts) { bootEpoch_ = ts; }
+
 private:
     // --- State handlers ---
     void processIdle();
@@ -168,10 +174,11 @@ private:
     float cutoffWeight_;            ///< Calculated cutoff weight
     int currentFillAngle_;          ///< Current fill angle
     int flowReadingCount_;          ///< Number of flow readings since valve opening
-    uint32_t lastAngleIncreaseMs_;  ///< Last timestamp of angle increase (cautious start)
+    uint32_t lastAngleAdjustMs_;    ///< Last timestamp of ±5° angle adjustment (feedback loop)
 
     // --- Results ---
     uint32_t jarCount_;
+    uint32_t bootEpoch_;             ///< Unix epoch at boot (NTP), 0 if unavailable
     FillingResult lastResult_;
     QueueHandle_t resultQueue_;
     StaticQueue_t resultQueueBuf_;                                    ///< Static buffer for resultQueue_
@@ -183,7 +190,15 @@ private:
     volatile bool cmdClose_;
     volatile bool cmdBook_;
 
-    // --- Entry-action flags (Finding #5: moved from static locals) ---
+    // --- Entry-action flags ---
     bool fineEntered_ = false;
     bool completeSignaled_ = false;
+    bool emergencyHandled_ = false;       ///< Emergency angle reduction already fired (one-shot)
+
+    // --- Weight tracking ---
+    float glassWeight_ = 0.0f;           ///< Physical glass weight recorded in processTaring() — net weight zero point
+    uint32_t fineStartMs_ = 0;          ///< Timestamp when FILLING_FINE was entered — used to measure fine fill duration
+
+    // --- Active angle profile for the current fill ---
+    AngleProfile currentFillAngles_;      ///< Loaded from SmartFilling after tare; updated at 20%
 };

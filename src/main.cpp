@@ -136,7 +136,8 @@ static void displayTask(void* p) {
         }
 
         // Update display
-        display.setWeight(scale.getWeightGrams());
+        display.setWeight(filling.getNetWeight());
+        display.setAbsoluteWeight(scale.getWeightGrams());
         display.setMode(filling.getMode());
         display.setFillingState(filling.getState());
         display.setProgress(filling.getProgress());
@@ -259,7 +260,7 @@ static void serialTask(void* p) {
         if (Serial.available()) {
             char cmd = Serial.read();
             switch (cmd) {
-                case 't': scale.tare(); Serial.println("Tare"); break;
+                case 't': scale.tare(true); Serial.println("Tare (saving to NVS)"); break;
                 case 'c': {
                     float w = Serial.parseFloat();
                     if (w > 0) { scale.calibrate(w); scale.saveCalibration(); }
@@ -316,8 +317,8 @@ void setup() {
     buzzer.begin();
 
     // 3. Hardware
-    scale.begin();
-    servo.begin();
+    if (!scale.begin()) Serial.println("ERROR: Scale init failed");
+    if (!servo.begin()) Serial.println("ERROR: Servo init failed");
 
     // 4. Safety
     safety.begin();
@@ -334,6 +335,16 @@ void setup() {
     char ipBuf[16];
     wifiManager.getIPStr(ipBuf, sizeof(ipBuf));
     Serial.printf("IP: %s (%s)\n", ipBuf, wifiManager.isAPMode() ? "AP" : "Client");
+
+    // Boot epoch for session identification in fill reports (0 in AP mode / no NTP)
+    {
+        time_t now = time(nullptr);
+        uint32_t bootEpoch = (now > static_cast<time_t>(DEFAULT_VALID_EPOCH_THRESHOLD))
+            ? static_cast<uint32_t>(now - static_cast<time_t>(millis() / 1000))
+            : 0u;
+        filling.setBootEpoch(bootEpoch);
+        if (bootEpoch) Serial.printf("Boot epoch: %u\n", bootEpoch);
+    }
 
     // 8. OTA (after network, before WebServer)
     otaManager.begin();
@@ -385,7 +396,7 @@ void setup() {
 
     h = xTaskCreateStaticPinnedToCore(serialTask, "Serial",
         sizeof(serialTaskStack)/sizeof(StackType_t), nullptr,
-        2, serialTaskStack, &serialTaskTCB, 0);
+        PRIORITY_SERIAL, serialTaskStack, &serialTaskTCB, 0);
     configASSERT(h != nullptr);
 
     Serial.printf("System ready. 8 tasks started. Free heap: %u\n", ESP.getFreeHeap());

@@ -74,12 +74,12 @@ void WifiManager::startClient(ConfigManager& config) {
 
     WiFi.begin(ssid, password);
 
-    log_i("WiFi client connecting to: %s", ssid);
+    log_i("WiFi client connecting to: '%s' (password length: %d)", ssid, strlen(password));
 
     // Wait up to 15 seconds for connection
     uint32_t startMs = millis();
     int retries = 0;
-    while (WiFi.status() != WL_CONNECTED && (millis() - startMs) < 15000) {
+    while (WiFi.status() != WL_CONNECTED && (millis() - startMs) < DEFAULT_WIFI_CONNECT_TIMEOUT_MS) {
         delay(500);
         retries++;
         if (retries % 6 == 0) {
@@ -96,6 +96,18 @@ void WifiManager::startClient(ConfigManager& config) {
         char staIpStr[16];
         snprintf(staIpStr, sizeof(staIpStr), "%d.%d.%d.%d", staIp[0], staIp[1], staIp[2], staIp[3]);
         log_i("WiFi connected: IP=%s", staIpStr);
+
+        // NTP sync — provides boot timestamp for fill reports
+        configTime(0, 0, "pool.ntp.org", "time.nist.gov");
+        uint32_t ntpStart = millis();
+        while (time(nullptr) < DEFAULT_VALID_EPOCH_THRESHOLD && (millis() - ntpStart) < DEFAULT_NTP_SYNC_TIMEOUT_MS) {
+            delay(200);
+        }
+        if (time(nullptr) > DEFAULT_VALID_EPOCH_THRESHOLD) {
+            log_i("NTP synced: epoch=%lu", (unsigned long)time(nullptr));
+        } else {
+            log_w("NTP sync timeout — boot timestamp will be 0");
+        }
     } else {
         log_w("WiFi connection failed, starting AP as fallback");
         startAP(config, true);  // Use default SSID/PW, not the client SSID
@@ -115,12 +127,14 @@ void WifiManager::getIPStr(char* buf, size_t bufLen) const {
 }
 
 void WifiManager::startScan() {
+    // Delete previous results before starting new scan
     WiFi.scanDelete();
     scanActive_ = true;
 
     // AP mode needs STA enabled for scanning
     if (apMode_) {
         WiFi.mode(WIFI_AP_STA);
+        delay(100);  // Allow WiFi stack to initialize STA interface
     }
 
     WiFi.scanNetworks(true);  // async=true

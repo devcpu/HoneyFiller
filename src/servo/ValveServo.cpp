@@ -5,6 +5,7 @@
 
 #include "ValveServo.h"
 #include "pins.h"
+#include "config_defaults.h"
 #include <Arduino.h>
 
 ValveServo::ValveServo(ConfigManager& config)
@@ -21,8 +22,8 @@ ValveServo::ValveServo(ConfigManager& config)
 bool ValveServo::begin() {
     reloadConfig();
 
-    int ch = servo_.attach(PIN_SERVO, 500, 2400);  // 500-2400us pulse width
-    if (ch == 0) {
+    servo_.attach(PIN_SERVO, DEFAULT_SERVO_PULSE_MIN_US, DEFAULT_SERVO_PULSE_MAX_US);
+    if (!servo_.attached()) {
         log_e("ValveServo: failed to attach on pin %d", PIN_SERVO);
         return false;
     }

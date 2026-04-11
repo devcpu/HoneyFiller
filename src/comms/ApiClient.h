@@ -57,15 +57,6 @@ private:
      */
     void buildUrl(char* buf, size_t bufLen);
 
-    /**
-     * @brief Serialize FillingResult as JSON.
-     * @param result Result.
-     * @param buf Destination buffer.
-     * @param bufLen Buffer length.
-     * @return Length of the JSON.
-     */
-    int formatJson(const FillingResult& result, char* buf, size_t bufLen);
-
     ConfigManager& config_;     ///< Configuration
     char errorMsg_[64];         ///< Last error
     char jsonBuf_[512];         ///< Pre-allocated JSON buffer

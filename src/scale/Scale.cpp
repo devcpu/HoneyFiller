@@ -12,12 +12,12 @@ Scale::Scale(ConfigManager& config)
     : hx711_(PIN_HX711_DOUT, PIN_HX711_SCK)
     , config_(config)
     , currentWeight_(0.0f)
-    , rawWeight_(0.0f)
     , stable_(false)
     , ready_(false)
     , lastStableWeight_(0.0f)
     , stableStartMs_(0)
     , tareRequested_(false)
+    , saveTareAfterComplete_(false)
     , calibrateRequested_(false)
     , calibrateKnownWeight_(0.0f) {
 }
@@ -26,7 +26,11 @@ bool Scale::begin() {
     dataMutex_ = xSemaphoreCreateMutexStatic(&dataMutexBuf_);
 
     hx711_.begin();
-    hx711_.start(2000, true);  // 2 seconds stabilization, tare
+
+    // Skip startup tare if calibration has been saved — restores zero point from NVS
+    bool hasSavedCal = (config_.getCalibrationFactor() != 1.0f
+                        && config_.getTareOffset() != 0);
+    hx711_.start(DEFAULT_HX711_INIT_MS, !hasSavedCal);
 
     if (hx711_.getTareTimeoutFlag()) {
         log_e("HX711 tare timeout");
@@ -46,7 +50,7 @@ void Scale::taskLoop() {
         return;
     }
 
-    // Process asynchronous tare request
+    // Process asynchronous tare request (only from user calibration)
     if (tareRequested_) {
         hx711_.tareNoDelay();
         tareRequested_ = false;
@@ -64,14 +68,12 @@ void Scale::taskLoop() {
     // Non-blocking update: check if new data from HX711 is available
     if (hx711_.update()) {
         float smoothed = hx711_.getData();
-        float raw = hx711_.getData();  // HX711_ADC always returns the last value
 
         // Stability detection
         float diff = fabsf(smoothed - lastStableWeight_);
         uint32_t now = millis();
 
         if (diff > DEFAULT_SCALE_STABLE_TOL) {
-            // Weight has changed
             lastStableWeight_ = smoothed;
             stableStartMs_ = now;
         }
@@ -81,7 +83,6 @@ void Scale::taskLoop() {
         // Thread-safe update
         if (xSemaphoreTake(dataMutex_, pdMS_TO_TICKS(5)) == pdTRUE) {
             currentWeight_ = smoothed;
-            rawWeight_ = raw;
             stable_ = currentlyStable;
             xSemaphoreGive(dataMutex_);
         }
@@ -90,6 +91,10 @@ void Scale::taskLoop() {
     // Check tare status (non-blocking)
     if (hx711_.getTareStatus()) {
         log_i("Tare complete");
+        if (saveTareAfterComplete_) {
+            saveCalibration();
+            saveTareAfterComplete_ = false;
+        }
     }
 
     // ~80 Hz sampling rate (12.5ms cycle)
@@ -103,17 +108,6 @@ float Scale::getWeightGrams() const {
         xSemaphoreGive(dataMutex_);
     } else {
         log_w("Scale: mutex timeout in getWeightGrams()");
-    }
-    return w;
-}
-
-float Scale::getRawWeightGrams() const {
-    float w = 0.0f;
-    if (xSemaphoreTake(dataMutex_, pdMS_TO_TICKS(10)) == pdTRUE) {
-        w = rawWeight_;
-        xSemaphoreGive(dataMutex_);
-    } else {
-        log_w("Scale: mutex timeout in getRawWeightGrams()");
     }
     return w;
 }
@@ -133,7 +127,10 @@ bool Scale::isReady() const {
     return ready_;
 }
 
-void Scale::tare() {
+void Scale::tare(bool saveAfter) {
+    // Calibration tare only — call exclusively via 't' command or web API.
+    // Sets HX711 zero point and optionally saves to NVS.
+    saveTareAfterComplete_ = saveAfter;
     tareRequested_ = true;
 }
 
@@ -144,15 +141,23 @@ void Scale::calibrate(float knownWeightG) {
 
 void Scale::saveCalibration() {
     float factor = hx711_.getCalFactor();
+    long offset = hx711_.getTareOffset();
     config_.setCalibrationFactor(factor);
-    log_i("Calibration saved: %.2f", factor);
+    config_.setTareOffset(offset);
+    log_i("Calibration saved: factor=%.2f, offset=%ld", factor, offset);
 }
 
 void Scale::loadCalibration() {
     float factor = config_.getCalibrationFactor();
+    long offset = config_.getTareOffset();
+
     if (factor != 0.0f && factor != 1.0f) {
         hx711_.setCalFactor(factor);
-        log_i("Calibration loaded: %.2f", factor);
+        log_i("Cal factor loaded: %.2f", factor);
+    }
+    if (offset != 0) {
+        hx711_.setTareOffset(offset);
+        log_i("Tare offset loaded: %ld", offset);
     }
 }
 

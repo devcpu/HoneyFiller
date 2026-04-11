@@ -72,15 +72,6 @@ private:
      */
     bool reconnect();
 
-    /**
-     * @brief Serialize FillingResult as JSON into buffer.
-     * @param result Result.
-     * @param buf Destination buffer.
-     * @param bufLen Buffer length.
-     * @return Length of the serialized JSON.
-     */
-    int formatJson(const FillingResult& result, char* buf, size_t bufLen);
-
     ConfigManager& config_;         ///< Configuration
     WiFiClient wifiClient_;         ///< TCP client (unencrypted)
     WiFiClientSecure secureClient_; ///< TLS client

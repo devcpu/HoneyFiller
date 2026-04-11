@@ -4,6 +4,7 @@
  */
 
 #include "OtaManager.h"
+#include "config_defaults.h"
 #include <Arduino.h>
 #include <Update.h>
 #include <esp_ota_ops.h>
@@ -13,7 +14,7 @@ bool OtaManager::begin() {
     // Create rollback timer (static allocation)
     rollbackTimer_ = xTimerCreateStatic(
         "OtaRollback",
-        pdMS_TO_TICKS(30000),  // 30 seconds
+        pdMS_TO_TICKS(DEFAULT_OTA_ROLLBACK_MS),
         pdFALSE,               // One-shot
         this,
         rollbackCallback,

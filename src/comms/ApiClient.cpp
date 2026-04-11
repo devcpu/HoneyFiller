@@ -31,7 +31,7 @@ bool ApiClient::begin() {
 bool ApiClient::postResult(const FillingResult& result) {
     if (!enabled_) return false;
 
-    int jsonLen = formatJson(result, jsonBuf_, sizeof(jsonBuf_));
+    int jsonLen = formatFillingResultJson(result, jsonBuf_, sizeof(jsonBuf_));
     if (jsonLen <= 0) {
         snprintf(errorMsg_, sizeof(errorMsg_), "JSON serialization failed");
         return false;
@@ -89,16 +89,3 @@ void ApiClient::buildUrl(char* buf, size_t bufLen) {
     snprintf(buf, bufLen, "%s://%s", protocol, endpoint);
 }
 
-int ApiClient::formatJson(const FillingResult& result, char* buf, size_t bufLen) {
-    return snprintf(buf, bufLen,
-        "{\"jar\":%u,\"target\":%.1f,\"actual\":%.1f,\"drip\":%.1f,"
-        "\"time_ms\":%u,\"batch\":\"%s\",\"date\":\"%s\",\"type\":\"%s\"}",
-        (unsigned)result.jarNumber,
-        result.targetWeight,
-        result.actualWeight,
-        result.dripAmount,
-        (unsigned)result.fillTimeMs,
-        result.batchNumber,
-        result.fillDate,
-        result.honeyType);
-}

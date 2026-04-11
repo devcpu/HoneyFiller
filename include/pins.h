@@ -10,7 +10,7 @@
 
 // --- HX711 Load Cell ---
 #ifndef PIN_HX711_DOUT
-#define PIN_HX711_DOUT  16
+#define PIN_HX711_DOUT  5
 #endif
 #ifndef PIN_HX711_SCK
 #define PIN_HX711_SCK   17
@@ -18,7 +18,7 @@
 
 // --- Servo ---
 #ifndef PIN_SERVO
-#define PIN_SERVO        18
+#define PIN_SERVO        33
 #endif
 
 // --- I2C (SSD1309 Display) ---
@@ -27,6 +27,9 @@
 #endif
 #ifndef PIN_I2C_SCL
 #define PIN_I2C_SCL      22
+#endif
+#ifndef OLED_I2C_ADDR
+#define OLED_I2C_ADDR    0x3C  ///< Fallback if auto-detection fails (0x3C or 0x3D)
 #endif
 
 // --- Touch Sensors (ESP32 capacitive touch pins) ---
@@ -53,5 +56,5 @@
 
 // --- Buzzer ---
 #ifndef PIN_BUZZER
-#define PIN_BUZZER       27
+#define PIN_BUZZER       16
 #endif

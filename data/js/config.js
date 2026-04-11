@@ -2,9 +2,7 @@
 
 var FIELDS=['apMode','ssid','password','dhcp','mqttEnabled','mqttTLS','mqttServer',
   'mqttPort','mqttUser','mqttPassword','mqttTopic','apiEnabled','apiTLS','apiEndpoint',
-  'apiUser','apiToken','servoMin','servoMax','fillAngleMax','fillAngleMin','fineAngle',
-  'targetWeight','emptyGlassWeight','glassTolerance','fineThresholdPct',
-  'batchNumber','fillDate','honeyType','harvestDate','bucketNumber'];
+  'apiUser','apiToken','servoMin','servoMax','fillAngleMax','fillAngleMin','fineAngle'];
 var CHECKBOXES=['apMode','dhcp','mqttEnabled','mqttTLS','apiEnabled','apiTLS'];
 
 function loadConfig(){
@@ -22,20 +20,39 @@ function loadConfig(){
 var PASSWORD_FIELDS=['password','mqttPassword','apiToken'];
 
 function saveConfig(){
-  toast('Saving...');
+  var btn=document.querySelector('button[onclick="saveConfig()"]');
+  if(btn){btn.disabled=true;btn.textContent='...';}
+
   var data={};
   FIELDS.forEach(function(f){
     var el=document.getElementById(f);if(!el)return;
     if(CHECKBOXES.indexOf(f)>=0)data[f]=el.checked;
     else if(PASSWORD_FIELDS.indexOf(f)>=0){if(el.value!=='')data[f]=el.value}
     else if(el.type==='number')data[f]=el.value===''?0:Number(el.value);
-    else data[f]=el.value;
+    else data[f]=(f==='ssid')?el.value.trim():el.value;
   });
+
+  toast('Speichere... AP='+(data.apMode?'an':'aus')+' SSID='+(data.ssid||'(leer)'));
+
+  function done(msg,color){
+    toast(msg,color);
+    if(btn){btn.disabled=false;btn.textContent='Speichern';}
+  }
+
+  var ctrl=new AbortController();
+  var timer=setTimeout(function(){ctrl.abort();},5000);
+
   fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify(data)
-  }).then(function(r){return r.json()}).then(function(d){
-    toast(d.error||d.status||'Saved');
-  }).catch(function(e){toast('Error: '+e,'red')});
+    body:JSON.stringify(data),signal:ctrl.signal
+  }).then(function(r){clearTimeout(timer);return r.json()}).then(function(d){
+    if(d.error){done('Fehler: '+d.error,'red');return;}
+    var apStr=d.hasOwnProperty('apMode')?(d.apMode?'AP-Modus':'WLAN-Client'):'';
+    var ssidStr=d.hasOwnProperty('ssid')?' SSID='+d.ssid:'';
+    done((d.status||'Gespeichert')+' — '+apStr+ssidStr);
+  }).catch(function(e){
+    clearTimeout(timer);
+    done(e.name==='AbortError'?'Timeout — bitte nochmal versuchen':('Fehler: '+e),'red');
+  });
 }
 
 function updateVisibility(){
@@ -52,6 +69,15 @@ function toggle(id,show){
   if(!el)return;
   if(show){el.classList.add('section','visible')}
   else{el.classList.remove('visible');el.classList.add('section')}
+}
+
+// Toggle password visibility
+function togglePw(id){
+  var el=document.getElementById(id);
+  var show=el.type==='password';
+  el.type=show?'text':'password';
+  var btn=document.querySelector('button[onclick="togglePw(\''+id+'\')"]');
+  if(btn)btn.textContent=show?'🙈':'👁';
 }
 
 // --- WiFi Scan (async: start scan, then poll for results) ---
@@ -159,6 +185,14 @@ function toast(msg,color){
 // Event listeners for show/hide
 ['apMode','dhcp','mqttEnabled','apiEnabled'].forEach(function(id){
   document.getElementById(id).addEventListener('change',updateVisibility);
+});
+
+// Auto-switch to client mode when SSID is changed manually
+document.getElementById('ssid').addEventListener('input',function(){
+  if(this.value.trim().length>0){
+    document.getElementById('apMode').checked=false;
+    updateVisibility();
+  }
 });
 
 loadConfig();

@@ -62,7 +62,11 @@ void HoneyWebServer::setupStaticRoutes() {
             AsyncWebServerResponse* response = request->beginResponse(
                 200, f.contentType, f.data, f.length);
             response->addHeader("Content-Encoding", "gzip");
-            response->addHeader("Cache-Control", "no-store");
+            // HTML + JS: never cache — content changes with every firmware update.
+            // CSS: cache 1 hour — reduces TCP connections on repeated page loads.
+            const bool noCache = (strstr(f.contentType, "text/html") != nullptr) ||
+                                 (strstr(f.contentType, "application/javascript") != nullptr);
+            response->addHeader("Cache-Control", noCache ? "no-store" : "max-age=3600");
             response->addHeader("Connection", "close");
             request->send(response);
         });
@@ -255,6 +259,13 @@ void HoneyWebServer::handlePostConfig(AsyncWebServerRequest* request,
                                         JsonVariant& json) {
     JsonObject doc = json.as<JsonObject>();
 
+    // Diagnose: log exactly what was received
+    log_i("POST /api/config body: apMode=%s(isNull=%d) ssid='%s'(isNull=%d)",
+          doc["apMode"].isNull() ? "NULL" : (doc["apMode"].as<bool>() ? "true" : "false"),
+          doc["apMode"].isNull() ? 1 : 0,
+          doc["ssid"].isNull() ? "" : doc["ssid"].as<const char*>(),
+          doc["ssid"].isNull() ? 1 : 0);
+
     // Use !isNull() for all fields — doc["key"] is falsy for false/0 values
     if (!doc["apMode"].isNull())         config_.setAPMode(doc["apMode"]);
     if (!doc["ssid"].isNull())           config_.setSSID(doc["ssid"]);
@@ -299,12 +310,20 @@ void HoneyWebServer::handlePostConfig(AsyncWebServerRequest* request,
     // Reload servo config
     servo_.reloadConfig();
 
-    log_i("Configuration saved from %s", ({static char _ib[16]; ipToStr(request->client()->remoteIP(), _ib, 16);}));
-    sendOk(request, "Configuration saved");
+    log_i("Config saved: apMode=%d ssid='%s' from %s",
+          config_.isAPMode(), config_.getSSID(),
+          ({static char _ib[16]; ipToStr(request->client()->remoteIP(), _ib, 16);}));
+
+    // Echo back saved values so UI can confirm what was stored
+    JsonDocument resp;
+    resp["status"] = "Gespeichert";
+    resp["apMode"] = config_.isAPMode();
+    resp["ssid"] = config_.getSSID();
+    sendJson(request, 200, resp);
 }
 
 void HoneyWebServer::handleCalibrateTare(AsyncWebServerRequest* request) {
-    scale_.tare();
+    scale_.tare(true);  // Manual tare — persist offset to NVS
     sendOk(request, "Tare started");
 }
 
@@ -526,15 +545,15 @@ void HoneyWebServer::broadcastStatus() {
     if (ws_.count() == 0) return;
 
     // Compact JSON for minimal bandwidth
-    float weight = scale_.getWeightGrams();
-    float netWeight = filling_.getNetWeight();
+    float weight = filling_.getNetWeight();
+    float absWeight = scale_.getWeightGrams();
     FillingState state = filling_.getState();
     OperatingMode mode = filling_.getMode();
 
     int len = snprintf(wsBuf_, sizeof(wsBuf_),
         "{\"w\":%.1f,\"nw\":%.1f,\"st\":%d,\"mo\":%d,"
         "\"cnt\":%u,\"pr\":%.2f,\"pa\":%d,\"sv\":%d}",
-        weight, netWeight,
+        weight, absWeight,
         static_cast<int>(state), static_cast<int>(mode),
         filling_.getJarCount(), filling_.getProgress(),
         safety_.isPanic() ? static_cast<int>(safety_.getPanicReason()) : 0,

@@ -27,8 +27,9 @@ FillingStateMachine::FillingStateMachine(Scale& scale, ValveServo& servo,
     , cutoffWeight_(0.0f)
     , currentFillAngle_(0)
     , flowReadingCount_(0)
-    , lastAngleIncreaseMs_(0)
+    , lastAngleAdjustMs_(0)
     , jarCount_(0)
+    , bootEpoch_(0)
     , cmdOpen_(false)
     , cmdFine_(false)
     , cmdClose_(false)
@@ -71,8 +72,7 @@ void FillingStateMachine::taskLoop() {
         case FillingState::ERROR:         break;
     }
 
-    // 50 Hz cycle time
-    vTaskDelay(pdMS_TO_TICKS(20));
+    vTaskDelay(pdMS_TO_TICKS(DEFAULT_TASK_CYCLE_FILLING_MS));
 }
 
 // ============================================================================
@@ -89,20 +89,19 @@ void FillingStateMachine::processIdle() {
     // Manual control: react to explicit open command
     if (mode_ == OperatingMode::MANUAL && cmdOpen_) {
         cmdOpen_ = false;
-        // In manual mode, no jar check required
         transitionTo(FillingState::TARING);
         return;
     }
 
-    // Automatic: jar detection
+    // Automatic: jar detection using absolute weight (unaffected by fill-tare)
     if (mode_ == OperatingMode::AUTOMATIC && isGlassPresent()) {
         transitionTo(FillingState::GLASS_DETECTED);
     }
 }
 
 void FillingStateMachine::processGlassDetected() {
-    // Wait briefly for stable detection (500ms)
-    if ((millis() - stateEntryMs_) < 500) {
+    // Wait briefly for stable detection
+    if ((millis() - stateEntryMs_) < DEFAULT_GLASS_DETECT_STABLE_MS) {
         return;
     }
 
@@ -112,63 +111,78 @@ void FillingStateMachine::processGlassDetected() {
         return;
     }
 
-    // Initiate tare
     transitionTo(FillingState::TARING);
 }
 
 void FillingStateMachine::processTaring() {
-    // Start tare on entry
-    if ((millis() - stateEntryMs_) < 100) {
-        scale_.tare();
-        return;
-    }
-
-    // Wait until scale is stable at ~0g
+    // No HX711 tare — scale stays in physical reference frame.
+    // Record current real weight as glassWeight_ (software net-weight zero point).
+    // Glass presence was already verified in GLASS_DETECTED — just record stable reading.
     if (scale_.isStable()) {
         float weight = scale_.getWeightGrams();
-        if (fabsf(weight) < 2.0f) {
-            // Tare successful — start filling
-            smart_.reset();  // Reset flow samples
+        glassWeight_ = weight;
+        log_i("Glass tare: %.1fg (net zero point set)", glassWeight_);
+
+        smart_.reset();
             flowReadingCount_ = 0;
 
-            // Calculate cutoff from SmartFilling
+            if (smart_.hasLearnedAngles()) {
+                currentFillAngles_ = smart_.getLearnedAngles();
+                log_i("Learned angles: main=%d, fine=%d, fineAt=%.1fg",
+                      currentFillAngles_.mainAngle, currentFillAngles_.fineAngle,
+                      currentFillAngles_.fineThreshold);
+            } else {
+                currentFillAngles_ = {};
+            }
+
             cutoffWeight_ = smart_.getCutoffWeight(config_.getTargetWeight());
 
-            // Notify safety
             safety_.setFillingActive(true);
-            safety_.setTargetWeight(config_.getTargetWeight());
+            // Physical overfill threshold = target honey + glass weight
+            safety_.setTargetWeight(config_.getTargetWeight() + glassWeight_);
 
-            transitionTo(FillingState::FILLING_MAIN);
-        }
+        transitionTo(FillingState::FILLING_MAIN);
     }
 
-    // Timeout: abort after 5 seconds
-    if ((millis() - stateEntryMs_) > 5000) {
+    if ((millis() - stateEntryMs_) > DEFAULT_TARE_TIMEOUT_MS) {
         log_w("Tare timeout");
         transitionTo(FillingState::IDLE);
     }
 }
 
 void FillingStateMachine::processFillingMain() {
-    // On entry: open valve
+    // On entry: open valve at starting angle
     if (fillStartMs_ == 0) {
         fillStartMs_ = millis();
-        lastAngleIncreaseMs_ = fillStartMs_;
+        lastAngleAdjustMs_ = fillStartMs_;
 
         if (mode_ == OperatingMode::AUTOMATIC) {
-            // Cautious start or calculated angle
-            currentFillAngle_ = smart_.suggestFillAngle();
+            if (currentFillAngles_.valid) {
+                // 2nd+ jar: start at learned main angle
+                currentFillAngle_ = currentFillAngles_.mainAngle;
+                log_i("Fill start (learned): angle=%d, cutoff=%.1fg",
+                      currentFillAngle_, cutoffWeight_);
+            } else {
+                // 1st jar: cautious start at minimum angle
+                currentFillAngle_ = config_.getFillAngleMin();
+                log_i("Fill start (cautious): angle=%d, cutoff=%.1fg",
+                      currentFillAngle_, cutoffWeight_);
+            }
         } else {
-            currentFillAngle_ = config_.getFillAngleMax();
+            // Manual: use learned angle if available (same as auto), else configured max
+            if (currentFillAngles_.valid) {
+                currentFillAngle_ = currentFillAngles_.mainAngle;
+                log_i("Fill start (manual, learned): angle=%d", currentFillAngle_);
+            } else {
+                currentFillAngle_ = config_.getFillAngleMax();
+                log_i("Fill start (manual): angle=%d", currentFillAngle_);
+            }
         }
 
         servo_.openToAngle(currentFillAngle_);
-        smart_.setCurrentFillAngle(currentFillAngle_);
-        log_i("Filling started: angle=%d, cutoff=%.1f",
-              currentFillAngle_, cutoffWeight_);
     }
 
-    float weight = scale_.getWeightGrams();
+    float weight = scale_.getWeightGrams() - glassWeight_;  // net honey weight
     uint32_t elapsed = millis() - fillStartMs_;
     float targetWeight = config_.getTargetWeight();
     if (targetWeight < 1.0f) {
@@ -178,52 +192,82 @@ void FillingStateMachine::processFillingMain() {
     }
     float filledPct = weight / targetWeight;
 
-    // Record flow samples (max 1 per 200ms)
-    if (flowReadingCount_ == 0 || (elapsed > (uint32_t)(flowReadingCount_ * 200))) {
+    // Record one flow sample per second
+    if (flowReadingCount_ == 0 || elapsed > static_cast<uint32_t>(flowReadingCount_ * 1000)) {
         smart_.recordFlowSample(weight, elapsed);
         flowReadingCount_++;
-
-        // Automatic: consistency-based adjustment after 3 samples
-        if (mode_ == OperatingMode::AUTOMATIC && flowReadingCount_ == 3) {
-            ConsistencyProfile profile = smart_.analyzeConsistency();
-            if (profile.flowRateGPerSec > 0.5f) {
-                currentFillAngle_ = profile.recommendedFillAngle;
-                servo_.openToAngle(currentFillAngle_);
-                smart_.setCurrentFillAngle(currentFillAngle_);
-                log_i("Consistency detected: %.1f g/s -> angle=%d",
-                      profile.flowRateGPerSec, currentFillAngle_);
-            }
-        }
     }
 
-    // Automatic: cautious start angle increase on slow flow
-    if (mode_ == OperatingMode::AUTOMATIC && elapsed > 5000) {
-        if (smart_.getCurrentFlowRate() < 2.0f
-            && (millis() - lastAngleIncreaseMs_) > 5000) {
-            currentFillAngle_ += DEFAULT_ANGLE_INCREMENT;
-            if (currentFillAngle_ > config_.getFillAngleMax()) {
-                currentFillAngle_ = config_.getFillAngleMax();
+    if (mode_ == OperatingMode::AUTOMATIC) {
+        // --- Emergency: flow way too fast (5× target rate), one-shot ---
+        if (!emergencyHandled_
+                && smart_.isFlowTooFast(filledPct, elapsed, flowReadingCount_)) {
+            emergencyHandled_ = true;
+            currentFillAngle_ -= DEFAULT_ANGLE_INCREMENT;
+            if (currentFillAngle_ < config_.getFillAngleMin()) {
+                currentFillAngle_ = config_.getFillAngleMin();
             }
             servo_.openToAngle(currentFillAngle_);
-            smart_.setCurrentFillAngle(currentFillAngle_);
-            lastAngleIncreaseMs_ = millis();
-            log_i("Cautious start: slow flow, angle increased to %d", currentFillAngle_);
+            log_w("Emergency: flow too fast, angle reduced to %d", currentFillAngle_);
         }
-    }
 
-    // Safety check: filling too fast?
-    if (smart_.shouldEmergencyFine(filledPct, elapsed, flowReadingCount_)) {
-        log_w("Emergency fine-fill: filledPct=%.0f%%, elapsed=%dms, readings=%d",
-              filledPct * 100.0f, elapsed, flowReadingCount_);
-        transitionTo(FillingState::FILLING_FINE);
-        return;
-    }
+        uint32_t now = millis();
+        float flowRate = smart_.getCurrentFlowRate();
+        float targetFlow = targetWeight / DEFAULT_TARGET_FILL_TIME_S;
 
-    // Normal switch to fine filling
-    float fineThreshold = config_.getFineThresholdPct();
-    if (weight >= (targetWeight * fineThreshold)) {
-        transitionTo(FillingState::FILLING_FINE);
-        return;
+        if (filledPct < DEFAULT_FILL_CHARACTERIZATION_PCT) {
+            // --- Phase 1 (<20%): thick honey cautious start ---
+            // Only increase angle if flow is still negligible
+            if (elapsed > DEFAULT_PHASE1_START_DELAY_MS
+                    && (now - lastAngleAdjustMs_) >= DEFAULT_ANGLE_ADJUST_INTERVAL_MS) {
+                if (flowRate < DEFAULT_MIN_FLOW_GRAMS_S) {
+                    currentFillAngle_ += DEFAULT_ANGLE_INCREMENT;
+                    if (currentFillAngle_ > config_.getFillAngleMax()) {
+                        currentFillAngle_ = config_.getFillAngleMax();
+                    }
+                    servo_.openToAngle(currentFillAngle_);
+                    log_i("Phase1: slow flow (%.1fg/s), angle increased to %d",
+                          flowRate, currentFillAngle_);
+                }
+                lastAngleAdjustMs_ = now;
+            }
+        } else {
+            // --- Phase 2 (>=20%): flow feedback loop ---
+            // Target: stay below targetFlow (= targetWeight / DEFAULT_TARGET_FILL_TIME_S)
+            if ((now - lastAngleAdjustMs_) >= DEFAULT_ANGLE_ADJUST_INTERVAL_MS) {
+                if (flowRate > targetFlow) {
+                    // Too fast: reduce angle
+                    currentFillAngle_ -= DEFAULT_ANGLE_INCREMENT;
+                    if (currentFillAngle_ < config_.getFillAngleMin()) {
+                        currentFillAngle_ = config_.getFillAngleMin();
+                    }
+                    servo_.openToAngle(currentFillAngle_);
+                    log_i("Phase2: flow=%.1fg/s > target=%.1fg/s, angle reduced to %d",
+                          flowRate, targetFlow, currentFillAngle_);
+                } else if (flowRate < targetFlow * DEFAULT_FLOW_TOLERANCE_BAND
+                           && filledPct < DEFAULT_FILL_INCREASE_STOP_PCT) {
+                    // Too slow: increase angle — but only below 70% fill
+                    currentFillAngle_ += DEFAULT_ANGLE_INCREMENT;
+                    if (currentFillAngle_ > config_.getFillAngleMax()) {
+                        currentFillAngle_ = config_.getFillAngleMax();
+                    }
+                    servo_.openToAngle(currentFillAngle_);
+                    log_i("Phase2: flow=%.1fg/s < target*%.2f=%.1fg/s, angle increased to %d",
+                          flowRate, DEFAULT_FLOW_TOLERANCE_BAND,
+                          targetFlow * DEFAULT_FLOW_TOLERANCE_BAND, currentFillAngle_);
+                }
+                lastAngleAdjustMs_ = now;
+            }
+        }
+
+        // --- Switch to fine fill ---
+        float fineThreshold = SmartFilling::calcFineThreshold(targetWeight);
+
+        if (weight >= fineThreshold) {
+            log_i("Fine fill threshold reached: %.1fg (threshold=%.1fg)", weight, fineThreshold);
+            transitionTo(FillingState::FILLING_FINE);
+            return;
+        }
     }
 
     // Manual commands
@@ -240,27 +284,38 @@ void FillingStateMachine::processFillingMain() {
 }
 
 void FillingStateMachine::processFillingFine() {
-    // On entry: switch to fine fill angle
+    // On entry: switch to fine fill angle and record the main fill angle
     if (!fineEntered_) {
-        servo_.openFine();
+        // Save current angle as empirical main fill angle for next jar
+        currentFillAngles_.mainAngle = currentFillAngle_;
+
+        // Start at learned fine angle (from previous jar), or derive from main angle:
+        // fineAngle = mainAngle / 3, minimum = configured fine angle
+        int fineAngle;
+        if (currentFillAngles_.valid) {
+            fineAngle = currentFillAngles_.fineAngle;
+        } else {
+            fineAngle = currentFillAngle_ / 3;  // currentFillAngle_ = main angle here
+            if (fineAngle < config_.getFineAngle()) {
+                fineAngle = config_.getFineAngle();
+            }
+        }
+
+        currentFillAngle_ = fineAngle;
+        servo_.openToAngle(currentFillAngle_);
         fineEntered_ = true;
-        log_i("Fine fill at %.1f g", scale_.getWeightGrams());
+        fineStartMs_ = millis();
+        log_i("Fine fill: angle=%d, net=%.1fg, cutoff=%.1fg",
+              currentFillAngle_, scale_.getWeightGrams() - glassWeight_, cutoffWeight_);
     }
 
-    float weight = scale_.getWeightGrams();
+    float weight = scale_.getWeightGrams() - glassWeight_;  // net honey weight
 
     // Cutoff reached? Close valve
     if (weight >= cutoffWeight_) {
         fineEntered_ = false;
         transitionTo(FillingState::CLOSING);
         return;
-    }
-
-    // Continue recording flow samples
-    uint32_t elapsed = millis() - fillStartMs_;
-    if (flowReadingCount_ == 0 || (elapsed > (uint32_t)(flowReadingCount_ * 200))) {
-        smart_.recordFlowSample(weight, elapsed);
-        flowReadingCount_++;
     }
 
     // Manual commands
@@ -273,11 +328,13 @@ void FillingStateMachine::processFillingFine() {
 }
 
 void FillingStateMachine::processClosing() {
-    // Close valve and record weight
     servo_.close();
-    weightAtClose_ = scale_.getWeightGrams();
+    weightAtClose_ = scale_.getWeightGrams() - glassWeight_;
 
-    log_i("Valve closed at %.1f g (cutoff was %.1f g)",
+    // Deactivate safety now — valve is closed, drip during cooldown is expected
+    safety_.setFillingActive(false);
+
+    log_i("Valve closed at net=%.1fg (cutoff was %.1fg)",
           weightAtClose_, cutoffWeight_);
 
     transitionTo(FillingState::COOLDOWN);
@@ -289,20 +346,49 @@ void FillingStateMachine::processCooldown() {
         return;
     }
 
-    // Determine final weight
-    float finalWeight = scale_.getWeightGrams();
-    float dripAmount = finalWeight - weightAtClose_;
+    // Determine final net honey weight
+    float finalWeight = scale_.getWeightGrams() - glassWeight_;
+    float dripAmount = finalWeight - weightAtClose_;  // both net → correct drip
     uint32_t fillTime = millis() - fillStartMs_;
 
-    // Report drip to SmartFilling
+    // Report drip to SmartFilling (only positive drip — not drop)
     if (dripAmount > 0) {
         smart_.recordDrip(dripAmount);
     }
 
-    // New cutoff for next jar
+    // Save empirically learned angles for the next jar:
+    // mainAngle = saved at fine fill entry (actual main fill angle)
+    // fineAngle = currentFillAngle_ at close (actual fine fill angle)
+    if (mode_ == OperatingMode::AUTOMATIC) {
+        AngleProfile learned;
+        learned.mainAngle    = currentFillAngles_.mainAngle;
+        learned.fineAngle    = currentFillAngle_;
+
+        // If fine fill was too slow, open 5° more next time
+        uint32_t fineDurationMs = stateEntryMs_ - fineStartMs_;
+        if (fineDurationMs > DEFAULT_FINE_FILL_MAX_TIME_MS) {
+            learned.fineAngle += DEFAULT_ANGLE_INCREMENT;
+            if (learned.fineAngle > config_.getFillAngleMax()) {
+                learned.fineAngle = config_.getFillAngleMax();
+            }
+            log_i("Fine fill slow (%ums > %ums), fineAngle increased to %d for next jar",
+                  fineDurationMs, DEFAULT_FINE_FILL_MAX_TIME_MS, learned.fineAngle);
+        }
+
+        learned.fineThreshold = SmartFilling::calcFineThreshold(config_.getTargetWeight());
+        learned.valid = true;
+        smart_.saveAngles(learned);
+        log_i("Learned angles: main=%d, fine=%d, fineAt=%.1fg, fineDuration=%ums",
+              learned.mainAngle, learned.fineAngle, learned.fineThreshold, fineDurationMs);
+    }
+
+    // Capture cutoff used for THIS jar before updating to next-jar value
+    float usedCutoff = cutoffWeight_;
+
+    // New cutoff for next jar (EMA-updated drip prediction)
     cutoffWeight_ = smart_.getCutoffWeight(config_.getTargetWeight());
 
-    log_i("Cooldown done: final=%.1f g, drip=%.1f g, time=%d ms, next_cutoff=%.1f g",
+    log_i("Cooldown done: final=%.1fg, drip=%.1fg, time=%dms, next_cutoff=%.1fg",
           finalWeight, dripAmount, fillTime, cutoffWeight_);
 
     // Assemble result
@@ -311,18 +397,21 @@ void FillingStateMachine::processCooldown() {
     lastResult_.dripAmount = dripAmount;
     lastResult_.fillTimeMs = fillTime;
     lastResult_.jarNumber = jarCount_ + 1;
+    lastResult_.bootTs = bootEpoch_;
+    lastResult_.bucketNumber = config_.getBucketNumber();
     strncpy(lastResult_.batchNumber, config_.getBatchNumber(), sizeof(lastResult_.batchNumber) - 1);
     strncpy(lastResult_.fillDate, config_.getFillDate(), sizeof(lastResult_.fillDate) - 1);
+    strncpy(lastResult_.harvestDate, config_.getHarvestDate(), sizeof(lastResult_.harvestDate) - 1);
     strncpy(lastResult_.honeyType, config_.getHoneyType(), sizeof(lastResult_.honeyType) - 1);
+    lastResult_.fillAngle = currentFillAngle_;
+    lastResult_.fineThresholdWeight = SmartFilling::calcFineThreshold(config_.getTargetWeight());
+    lastResult_.cutoffWeight = usedCutoff;
 
-    // Deactivate safety (filling complete)
-    safety_.setFillingActive(false);
-
-    // Increment counter
-    jarCount_++;
-
-    // Enqueue result (for MQTT/API)
-    publishResult();
+    // Only count and report automatic fills — manual fills are booked explicitly via button
+    if (mode_ == OperatingMode::AUTOMATIC) {
+        jarCount_++;
+        publishResult();
+    }
 
     // Reset fill start
     fillStartMs_ = 0;
@@ -338,18 +427,19 @@ void FillingStateMachine::processComplete() {
         completeSignaled_ = true;
     }
 
-    // Jar removal: weight drops significantly
-    float weight = scale_.getWeightGrams();
-    float expectedWeight = lastResult_.actualWeight;
+    // Jar removal: net weight drops below 50% of filled honey weight
+    float weight = scale_.getWeightGrams() - glassWeight_;
+    float expectedWeight = lastResult_.actualWeight;  // net honey weight
 
-    if (weight < (expectedWeight * 0.5f)) {
-        transitionTo(FillingState::GLASS_REMOVED);  // transitionTo resets completeSignaled_
+    if (weight < (expectedWeight * DEFAULT_COMPLETE_REMOVE_RATIO)) {
+        transitionTo(FillingState::GLASS_REMOVED);
     }
 
-    // Manual booking
+    // Manual booking — counts and reports the jar
     if (cmdBook_) {
         cmdBook_ = false;
-        // Publish result again (for manual booking)
+        jarCount_++;
+        lastResult_.jarNumber = jarCount_;
         publishResult();
         buzzer_.beepOnce();
     }
@@ -358,8 +448,8 @@ void FillingStateMachine::processComplete() {
 void FillingStateMachine::processGlassRemoved() {
     leds_.setGreen(false);
 
-    // Wait briefly until scale is empty
-    if ((millis() - stateEntryMs_) < 500) {
+    // Wait briefly until scale is settled (tare was triggered in transitionTo)
+    if ((millis() - stateEntryMs_) < DEFAULT_GLASS_DETECT_STABLE_MS) {
         return;
     }
 
@@ -385,9 +475,17 @@ void FillingStateMachine::processPanic() {
 void FillingStateMachine::transitionTo(FillingState newState) {
     if (state_ == newState) return;
 
-    // Reset entry-action flags on any state transition (Finding #5)
+    // Reset per-fill entry-action flags on every state transition
     fineEntered_ = false;
     completeSignaled_ = false;
+    emergencyHandled_ = false;
+
+    // Reset net weight zero point when starting a clean cycle
+    // NOT on PANIC — glass is still on scale, net weight stays meaningful
+    if (newState == FillingState::GLASS_REMOVED
+            || newState == FillingState::IDLE) {
+        glassWeight_ = 0.0f;
+    }
 
     log_i("State: %d -> %d", static_cast<int>(state_), static_cast<int>(newState));
     state_ = newState;
@@ -395,11 +493,11 @@ void FillingStateMachine::transitionTo(FillingState newState) {
 }
 
 bool FillingStateMachine::isGlassPresent() const {
-    float weight = scale_.getRawWeightGrams();
+    // Use real physical weight — always correct, no offset calculation.
+    float weight = scale_.getWeightGrams();
     float emptyGlass = config_.getEmptyGlassWeight();
     float tolerance = config_.getGlassTolerance();
 
-    // Weight must be within [emptyGlass - tolerance, emptyGlass + tolerance]
     return (weight >= (emptyGlass - tolerance)) && (weight <= (emptyGlass + tolerance));
 }
 
@@ -419,7 +517,19 @@ void FillingStateMachine::setMode(OperatingMode mode) {
     log_i("Mode: %d -> %d", static_cast<int>(mode_), static_cast<int>(mode));
     mode_ = mode;
 
-    // On mode change: safely close servo if not in a filling operation
+    // MANUAL or AUTOMATIC clears panic and returns to IDLE
+    if (mode == OperatingMode::MANUAL || mode == OperatingMode::AUTOMATIC) {
+        if (safety_.isPanic()) {
+            safety_.clearPanic();
+            log_i("Panic cleared by mode switch");
+        }
+        servo_.close();
+        fillStartMs_ = 0;
+        transitionTo(FillingState::IDLE);
+        return;
+    }
+
+    // STOPPED: close servo and go idle (unless already in panic)
     if (mode == OperatingMode::STOPPED) {
         servo_.close();
         safety_.setFillingActive(false);
@@ -457,7 +567,7 @@ float FillingStateMachine::getProgress() const {
     float target = config_.getTargetWeight();
     if (target <= 0) return 0.0f;
 
-    float weight = scale_.getWeightGrams();
+    float weight = scale_.getWeightGrams() - glassWeight_;
     float progress = weight / target;
 
     if (progress < 0.0f) progress = 0.0f;
@@ -467,5 +577,5 @@ float FillingStateMachine::getProgress() const {
 }
 
 float FillingStateMachine::getNetWeight() const {
-    return scale_.getWeightGrams();
+    return scale_.getWeightGrams() - glassWeight_;
 }

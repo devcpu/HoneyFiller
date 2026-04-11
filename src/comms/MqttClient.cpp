@@ -73,7 +73,7 @@ bool MqttClient::publish(const FillingResult& result) {
         }
     }
 
-    int len = formatJson(result, jsonBuf_, sizeof(jsonBuf_));
+    int len = formatFillingResultJson(result, jsonBuf_, sizeof(jsonBuf_));
     if (len <= 0) {
         snprintf(errorMsg_, sizeof(errorMsg_), "JSON serialization failed");
         return false;
@@ -118,16 +118,3 @@ bool MqttClient::reconnect() {
     }
 }
 
-int MqttClient::formatJson(const FillingResult& result, char* buf, size_t bufLen) {
-    return snprintf(buf, bufLen,
-        "{\"jar\":%u,\"target\":%.1f,\"actual\":%.1f,\"drip\":%.1f,"
-        "\"time_ms\":%u,\"batch\":\"%s\",\"date\":\"%s\",\"type\":\"%s\"}",
-        (unsigned)result.jarNumber,
-        result.targetWeight,
-        result.actualWeight,
-        result.dripAmount,
-        (unsigned)result.fillTimeMs,
-        result.batchNumber,
-        result.fillDate,
-        result.honeyType);
-}

@@ -10,6 +10,7 @@
 <h1>⚙️ Einstellungen</h1>
 <nav>
   <a href="/">Start</a>
+  <a href="/fill.html">Abfüllung</a>
   <a href="/config.html" class="active">Einstellungen</a>
   <a href="/calibrate.html">Kalibrierung</a>
   <a href="/sysinfo.html">System</a>
@@ -37,7 +38,12 @@
     <div id="network-list" style="max-height:250px;overflow-y:auto;border:1px solid #ccc;border-radius:6px;margin:4px 0"></div>
   </div>
 
-  <div class="form-row"><label>Passwort</label><input id="password" type="password" maxlength="63"></div>
+  <div class="form-row"><label>Passwort</label>
+    <div class="pw-row">
+      <input id="password" type="password" maxlength="63">
+      <button type="button" class="btn-pw" onclick="togglePw('password')">👁</button>
+    </div>
+  </div>
 
   <div id="client-section" class="section">
     <div class="checkbox-row">
@@ -68,7 +74,12 @@
     <div class="form-row"><label>Server</label><input id="mqttServer" maxlength="64"></div>
     <div class="form-row"><label>Port</label><input id="mqttPort" type="number" value="1883"></div>
     <div class="form-row"><label>Benutzer</label><input id="mqttUser" maxlength="32"></div>
-    <div class="form-row"><label>Passwort</label><input id="mqttPassword" type="password" maxlength="64"></div>
+    <div class="form-row"><label>Passwort</label>
+      <div class="pw-row">
+        <input id="mqttPassword" type="password" maxlength="64">
+        <button type="button" class="btn-pw" onclick="togglePw('mqttPassword')">👁</button>
+      </div>
+    </div>
     <div class="form-row"><label>Topic</label><input id="mqttTopic" maxlength="64"></div>
   </div>
 </div>
@@ -87,7 +98,12 @@
     </div>
     <div class="form-row"><label>Endpoint (IP/Name + Pfad)</label><input id="apiEndpoint" maxlength="128"></div>
     <div class="form-row"><label>Benutzer (leer bei Token)</label><input id="apiUser" maxlength="32"></div>
-    <div class="form-row"><label>Passwort / Token</label><input id="apiToken" type="password" maxlength="128"></div>
+    <div class="form-row"><label>Passwort / Token</label>
+      <div class="pw-row">
+        <input id="apiToken" type="password" maxlength="128">
+        <button type="button" class="btn-pw" onclick="togglePw('apiToken')">👁</button>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -105,20 +121,6 @@
   <div class="form-row"><label>Feinfüll-Winkel</label>
     <div style="display:flex;gap:6px"><input id="fineAngle" type="number" style="flex:1"><button type="button" class="btn btn-secondary" onclick="testServo('fineAngle')">Test</button></div>
   </div>
-</div>
-
-<!-- Abfüllung -->
-<div class="card">
-  <h2>Abfüllung</h2>
-  <div class="form-row"><label>Füllgewicht (g)</label><input id="targetWeight" type="number" step="0.1"></div>
-  <div class="form-row"><label>Leergewicht Glas (g)</label><input id="emptyGlassWeight" type="number" step="0.1"></div>
-  <div class="form-row"><label>Glas-Toleranz (g)</label><input id="glassTolerance" type="number" step="0.1"></div>
-  <div class="form-row"><label>Feinfüll-Schwelle (%)</label><input id="fineThresholdPct" type="number" step="0.01" min="0.7" max="0.95"></div>
-  <div class="form-row"><label>Abfülldatum</label><input id="fillDate" type="date"></div>
-  <div class="form-row"><label>Chargennummer</label><input id="batchNumber" maxlength="32"></div>
-  <div class="form-row"><label>Honigsorte</label><input id="honeyType" maxlength="32"></div>
-  <div class="form-row"><label>Erntedatum</label><input id="harvestDate" type="date"></div>
-  <div class="form-row"><label>Eimernummer</label><input id="bucketNumber" type="number"></div>
 </div>
 
 <div class="btn-row">

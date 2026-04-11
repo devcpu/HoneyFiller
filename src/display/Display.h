@@ -35,8 +35,11 @@ public:
      */
     void taskLoop();
 
-    /** @brief Set current weight. */
+    /** @brief Set current fill weight (net, tared). */
     void setWeight(float weightG);
+
+    /** @brief Set real physical weight from scale (shown small below net weight). */
+    void setAbsoluteWeight(float weightG);
 
     /** @brief Set operating mode. */
     void setMode(OperatingMode mode);
@@ -57,13 +60,15 @@ public:
     void setFillingState(FillingState state);
 
 private:
-    /// U8g2 instance — must be initialized with pins in the constructor
-    U8G2_SSD1309_128X64_NONAME0_F_HW_I2C u8g2_{U8G2_R0, U8X8_PIN_NONE,
-                                                  PIN_I2C_SCL, PIN_I2C_SDA};
+    /// U8g2 instance — I2C address is detected at runtime in begin()
+    /// SSD1306 and SSD1309 look identical — switch driver here if display stays blank
+    U8G2_SSD1306_128X64_NONAME_F_HW_I2C u8g2_{U8G2_R0, U8X8_PIN_NONE,
+                                                PIN_I2C_SCL, PIN_I2C_SDA};
 
     /// Cached display data (written by different tasks)
     struct DisplayData {
-        float weight;
+        float weight;           ///< Fill weight (net, tared)
+        float absoluteWeight;   ///< Absolute physical weight (for jar detection debug)
         OperatingMode mode;
         FillingState fillingState;
         char ip[16];
