@@ -426,18 +426,11 @@ void HoneyWebServer::handleExpertAdjust(AsyncWebServerRequest* request,
                                           JsonVariant& json) {
     JsonObject doc = json.as<JsonObject>();
 
-    if (!doc["fillAngleDelta"].isNull()) {
-        int delta = doc["fillAngleDelta"];
-        int current = config_.getFillAngleMax();
-        config_.setFillAngleMax(current + delta);
-        servo_.reloadConfig();
-    }
-    if (!doc["fineAngleDelta"].isNull()) {
-        int delta = doc["fineAngleDelta"];
-        int current = config_.getFineAngle();
-        config_.setFineAngle(current + delta);
-        servo_.reloadConfig();
-    }
+    int mainDelta = doc["fillAngleDelta"].isNull() ? 0 : (int)doc["fillAngleDelta"];
+    int fineDelta = doc["fineAngleDelta"].isNull() ? 0 : (int)doc["fineAngleDelta"];
+
+    // Update learned angles in FSM (immediate effect + persisted for next jar)
+    filling_.expertAdjustAngles(mainDelta, fineDelta);
 
     sendOk(request);
 }

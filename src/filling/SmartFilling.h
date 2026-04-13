@@ -164,17 +164,17 @@ public:
     /**
      * @brief Reset per-jar state (flow samples).
      *
-     * Drip EMA and learned angles are intentionally NOT reset — they survive
-     * across jar fills within a session.
+     * Drip learning and learned angles are intentionally NOT reset — they
+     * survive across jar fills within a session.
      */
     void reset();
 
 private:
     ConfigManager& config_;           ///< Reference to configuration
 
-    // --- Drip learning (EMA) ---
-    float dripEma_;                   ///< Exponential Moving Average of the drip
-    bool dripInitialized_;            ///< Has the EMA been initialized with real data?
+    // --- Drip learning (direct, no EMA) ---
+    float dripLast_;                  ///< Last measured drip — used directly as next cutoff offset
+    bool dripInitialized_;            ///< True after first real drip measurement
 
     // --- Flow samples ---
     static constexpr int MAX_FLOW_SAMPLES = 16;

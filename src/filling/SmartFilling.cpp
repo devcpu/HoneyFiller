@@ -11,7 +11,7 @@
 
 SmartFilling::SmartFilling(ConfigManager& config)
     : config_(config)
-    , dripEma_(0.0f)
+    , dripLast_(0.0f)
     , dripInitialized_(false)
     , flowSampleCount_(0)
     , learnedAngles_{} {
@@ -23,26 +23,20 @@ SmartFilling::SmartFilling(ConfigManager& config)
 
 void SmartFilling::recordDrip(float dripAmountG) {
     dripAmountG = clampDrip(dripAmountG);
+    // Direct replacement — no EMA blending. Measured cooldown drip is used
+    // as-is for the next jar's cutoff. Faster adaptation, no lag.
+    dripLast_ = dripAmountG;
+    dripInitialized_ = true;
 
-    if (!dripInitialized_) {
-        dripEma_ = dripAmountG;
-        dripInitialized_ = true;
-    } else {
-        dripEma_ = DEFAULT_DRIP_ALPHA * dripAmountG
-                 + (1.0f - DEFAULT_DRIP_ALPHA) * dripEma_;
-    }
-
-    dripEma_ = clampDrip(dripEma_);
-
-    log_i("SmartFilling: drip=%.1fg, ema=%.1fg, next_cutoff=%.1fg",
-          dripAmountG, dripEma_, getCutoffWeight(config_.getTargetWeight()));
+    log_i("SmartFilling: drip=%.1fg, next_cutoff=%.1fg",
+          dripAmountG, getCutoffWeight(config_.getTargetWeight()));
 }
 
 float SmartFilling::getPredictedDripG() const {
     if (!dripInitialized_) {
-        return DEFAULT_INITIAL_DRIP_G;
+        return DEFAULT_INITIAL_DRIP_G;  // 3g — conservative start
     }
-    return dripEma_;
+    return dripLast_;
 }
 
 float SmartFilling::getCutoffWeight(float targetWeight) const {

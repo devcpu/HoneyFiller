@@ -295,7 +295,7 @@ void FillingStateMachine::processFillingFine() {
         if (currentFillAngles_.valid) {
             fineAngle = currentFillAngles_.fineAngle;
         } else {
-            fineAngle = currentFillAngle_ / 3;  // currentFillAngle_ = main angle here
+            fineAngle = currentFillAngle_ / 2;  // currentFillAngle_ = main angle here
             if (fineAngle < config_.getFineAngle()) {
                 fineAngle = config_.getFineAngle();
             }
@@ -578,4 +578,44 @@ float FillingStateMachine::getProgress() const {
 
 float FillingStateMachine::getNetWeight() const {
     return scale_.getWeightGrams() - glassWeight_;
+}
+
+void FillingStateMachine::expertAdjustAngles(int mainDelta, int fineDelta) {
+    // Build adjusted profile from current learned angles (or current fill state)
+    AngleProfile adj = currentFillAngles_;
+    if (!adj.valid) {
+        adj.mainAngle    = currentFillAngle_;
+        adj.fineAngle    = config_.getFineAngle();
+        adj.fineThreshold = SmartFilling::calcFineThreshold(config_.getTargetWeight());
+        adj.valid = true;
+    }
+
+    if (mainDelta != 0) {
+        adj.mainAngle += mainDelta;
+        if (adj.mainAngle < config_.getFillAngleMin()) adj.mainAngle = config_.getFillAngleMin();
+        if (adj.mainAngle > config_.getFillAngleMax()) adj.mainAngle = config_.getFillAngleMax();
+    }
+    if (fineDelta != 0) {
+        adj.fineAngle += fineDelta;
+        if (adj.fineAngle < DEFAULT_FINE_ANGLE_MIN) adj.fineAngle = DEFAULT_FINE_ANGLE_MIN;
+        if (adj.fineAngle > config_.getFillAngleMax()) adj.fineAngle = config_.getFillAngleMax();
+    }
+
+    // Persist for next jar
+    currentFillAngles_ = adj;
+    smart_.saveAngles(adj);
+
+    // Apply immediately if currently filling
+    FillingState s = state_;
+    if (mainDelta != 0 && s == FillingState::FILLING_MAIN) {
+        currentFillAngle_ = adj.mainAngle;
+        servo_.openToAngle(currentFillAngle_);
+    }
+    if (fineDelta != 0 && s == FillingState::FILLING_FINE) {
+        currentFillAngle_ = adj.fineAngle;
+        servo_.openToAngle(currentFillAngle_);
+    }
+
+    log_i("Expert adjust: main=%d (%+d), fine=%d (%+d)",
+          adj.mainAngle, mainDelta, adj.fineAngle, fineDelta);
 }

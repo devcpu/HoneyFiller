@@ -35,8 +35,7 @@
 #define DEFAULT_COMPLETE_REMOVE_RATIO    0.5f   // Glass-removal threshold: weight < expected * ratio
 
 // --- Smart Filling ---
-#define DEFAULT_DRIP_ALPHA                  0.3f  // EMA smoothing factor for drip learning
-#define DEFAULT_INITIAL_DRIP_G             10.0f  // First jar: conservative estimate (adapts via EMA after jar 1)
+#define DEFAULT_INITIAL_DRIP_G              3.0f  // First jar: assume 3g drip — replaced directly after jar 1
 #define DEFAULT_DRIP_MIN_G                  1.0f  // Minimum drip value (clamp floor) — bias toward slight overfill
 #define DEFAULT_DRIP_MAX_G                 15.0f  // Maximum drip — covers thick honey (up to 15g post-close drip)
 #define DEFAULT_CAUTIOUS_START_ANGLE        30    // Starting angle for unknown consistency

@@ -101,6 +101,16 @@ public:
     /** @brief Manually "book" the current jar (enqueue into ResultQueue). */
     void manualBook();
 
+    /**
+     * @brief Expert mode: adjust learned fill and fine fill angles by a delta.
+     *
+     * Updates SmartFilling learned angles immediately (next jar) and moves
+     * the servo right away if a fill is currently in progress.
+     * @param mainDelta  Delta for main fill angle in degrees (e.g. +5 or -5).
+     * @param fineDelta  Delta for fine fill angle in degrees.
+     */
+    void expertAdjustAngles(int mainDelta, int fineDelta);
+
     // --- Status queries ---
 
     /** @brief Number of successfully filled jars. */
