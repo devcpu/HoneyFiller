@@ -15,7 +15,7 @@ lernt adaptiv die Konsistenz und den Nachlauf des Honigs und passt Ventilwinkel 
 | ESP32 | Mikrocontroller (Dual-Core, 240 MHz, WiFi) |
 | 5V Servomotor | Steuert den Abfuellhahn |
 | HX711 + Waegezelle | Gewichtsmessung |
-| SSD1309 128x64 OLED | Anzeige (IP, Gewicht, Modus, Status) |
+| SSD1306 128x64 OLED | Anzeige (IP, Gewicht, Modus, Status) |
 | 4x Touch-Sensor | Panic, Oeffnen, Schliessen, Modus |
 | 2x LED | Gruen (fertig), Rot (Fehler/Panic) |
 | Buzzer | Akustische Signale |
