@@ -8,6 +8,12 @@ Mittels einer Waage und eines Servomotors, der einen Abfuellhahn oeffnet und sch
 werden Honigglaeser automatisch mit einem einstellbaren Gewicht gefuellt. Die Maschine
 lernt adaptiv die Konsistenz und den Nachlauf des Honigs und passt Ventilwinkel und Schliesszeitpunkt automatisch an.
 
+Statt selber eine Waage zu bauen, wird eine handelsübliche Waage einfach umgebaut.
+Bis auf die Halterung für den Servomotor (3D-Druck oder Edelstahlplatte). werden handelsübliche Teile benutzt.
+Das sollte den Nachbau erheblich erleichtern.
+
+Es kann außerdem ein MQTT(s)- und/oder API(s) mit eingebunden werden. Damit ist z.B. eine Bestandsautomatisierung möglich.
+
 ## Hardware
 
 | Komponente | Beschreibung |
@@ -25,7 +31,7 @@ lernt adaptiv die Konsistenz und den Nachlauf des Honigs und passt Ventilwinkel 
 - Automatische Fuellung mit Drip-Learning
 - Smart-Filling: Konsistenz-Erkennung, Winkel-Optimierung auf ~25s Fuellzeit
 - Manueller und automatischer Betriebsmodus
-- Sicherheitssystem: Panic-Stop (ISR), Watchdog, Gewichtsueberwachung
+- Sicherheitssystem: Panic-Stop (ISR), Watchdog, Gewichtsueberwachung, Glas runter, Waage defekt
 - Web-UI (mobile-optimiert): Konfiguration, Kalibrierung, Live-Monitoring
 - WebSocket fuer Echtzeit-Gewichtsanzeige (5 Hz)
 - MQTT + REST-API Reporting (non-blocking)
