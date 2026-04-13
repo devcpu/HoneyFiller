@@ -22,8 +22,8 @@ lernt adaptiv die Konsistenz und den Nachlauf des Honigs und passt Ventilwinkel 
 
 ## Features
 
-- Automatische Fuellung mit adaptivem Drip-Learning (EMA)
-- Smart-Filling: Konsistenz-Erkennung, Winkel-Optimierung auf ~15s Fuellzeit
+- Automatische Fuellung mit Drip-Learning
+- Smart-Filling: Konsistenz-Erkennung, Winkel-Optimierung auf ~25s Fuellzeit
 - Manueller und automatischer Betriebsmodus
 - Sicherheitssystem: Panic-Stop (ISR), Watchdog, Gewichtsueberwachung
 - Web-UI (mobile-optimiert): Konfiguration, Kalibrierung, Live-Monitoring
