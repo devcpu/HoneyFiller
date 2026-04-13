@@ -1,12 +1,12 @@
 # Honey Filling Machine
 
-Automatische Honig-Abfuellmaschine basierend auf ESP32 mit FreeRTOS.
+Automatische Honigglas-Abfuellmaschine basierend auf ESP32 mit FreeRTOS.
 
 ## Ziel
 
 Mittels einer Waage und eines Servomotors, der einen Abfuellhahn oeffnet und schliesst,
 werden Honigglaeser automatisch mit einem einstellbaren Gewicht gefuellt. Die Maschine
-lernt adaptiv die Konsistenz und den Nachlauf des Honigs und passt den Schliesszeitpunkt automatisch an.
+lernt adaptiv die Konsistenz und den Nachlauf des Honigs und passt Ventilwinkel und Schliesszeitpunkt automatisch an.
 
 ## Hardware
 
